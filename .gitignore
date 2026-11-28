@@ -82,3 +82,4 @@ docker-compose.override.yml
 appsettings.json
 # Migrações versionadas (só estrutura; dumps continuam ignorados)
 !db/migrations/*.sql
+coverage/
