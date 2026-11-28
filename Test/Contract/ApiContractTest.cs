@@ -194,6 +194,18 @@ public class ApiContractTest : DatabaseTest
         Assert.That(config.GetProperty("minimumAppVersion").GetString(), Is.EqualTo("1.0.0"));
     }
 
+    // A verificação pós-deploy compara este valor com o commit da main.
+    [Test]
+    public async Task AppConfig_TellsWhichCommitIsRunning()
+    {
+        using var factory = new ApiFactory(Configuration["ConnectionStrings:BudgetTracker"]!,
+            settings: new() { ["RENDER_GIT_COMMIT"] = "abc123" });
+
+        var config = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/AppConfig");
+
+        Assert.That(config.GetProperty("commit").GetString(), Is.EqualTo("abc123"));
+    }
+
     private async Task<HttpResponseMessage> PreflightAsync(string origin)
     {
         var request = new HttpRequestMessage(HttpMethod.Options, "/api/Auth/SignIn");
