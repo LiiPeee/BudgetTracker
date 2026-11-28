@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BudgetTracker.Core\BudgetTracker.Core.csproj" />
-    <ProjectReference Include="..\BudgetTracker.Infrastructure\BudgetTracker.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
