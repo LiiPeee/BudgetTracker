@@ -1,3 +1,4 @@
+using BudgetTracker.Migrations;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -6,8 +7,8 @@ namespace Test.Integration;
 
 /// <summary>
 /// Base dos testes que usam um PostgreSQL de verdade. Só executam quando BUDGETTRACKER_TEST_DB
-/// aponta para um banco descartável. Cada teste ganha um schema próprio, montado pelas mesmas
-/// migrações de produção (db/migrations), com duas contas.
+/// aponta para um banco descartável. Cada teste ganha um schema próprio, montado pelo executor de
+/// migrações (db/migrations), com duas contas.
 /// </summary>
 public abstract class DatabaseTest
 {
@@ -43,9 +44,8 @@ public abstract class DatabaseTest
 
         await ExecuteAsync($"CREATE SCHEMA {_schemaName};");
 
-        // Em ordem, como em um banco novo.
-        foreach (var script in MigrationScripts())
-            await ExecuteAsync(await File.ReadAllTextAsync(script));
+        // O mesmo executor que aplica as migrações em produção.
+        new MigrationRunner(_connectionString, _schemaName, TextWriter.Null).Upgrade();
 
         await ExecuteAsync("""
             INSERT INTO account(firstname, lastname, email, password)
