@@ -8,7 +8,8 @@ namespace BudgetTracker.Infrastructure.Services;
 
 public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration configuration) : IEmailService
 {
-    private const string BrevoApiUrl = "https://api.brevo.com/v3/smtp/email";
+    // Brevo:Url existe para o ambiente e2e apontar para um servidor falso; produção usa o padrão.
+    private const string DefaultBrevoApiUrl = "https://api.brevo.com/v3/smtp/email";
 
     private async Task SendAsync(string toEmail, string subject, string htmlBody)
     {
@@ -26,7 +27,7 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
 
         var client = httpClientFactory.CreateClient("Brevo");
         var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        var response = await client.PostAsync(BrevoApiUrl, content);
+        var response = await client.PostAsync(configuration["Brevo:Url"] ?? DefaultBrevoApiUrl, content);
 
         if (!response.IsSuccessStatusCode)
         {
