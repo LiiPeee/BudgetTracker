@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Linha de base medida em 28/11/2026 (68,5%). Só sobe: aumente quando a cobertura crescer.
+  COVERAGE_MIN: 68
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -31,6 +35,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
-      - run: dotnet test BudgetTracker.sln
+      - run: dotnet test BudgetTracker.sln --collect "XPlat Code Coverage" --results-directory coverage
         env:
           BUDGETTRACKER_TEST_DB: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres
+      - name: Coverage
+        run: python .github/scripts/coverage.py "$(find coverage -name coverage.cobertura.xml | head -n 1)" "$COVERAGE_MIN"
