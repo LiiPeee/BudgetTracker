@@ -231,3 +231,6 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.Run();
+
+// Visível para os testes de contrato (WebApplicationFactory).
+public partial class Program;
