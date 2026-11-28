@@ -96,7 +96,8 @@ public class ProductionSchemaTest : DatabaseTest
     // Só a validação do token com o Google é substituída; o resto é o caminho real.
     private sealed class GoogleStubAuthService(DbSession session, IConfiguration configuration) : AuthenticationAppService(
         new AccountRepository(session), new ResetPasswordRepository(session), RefreshTokens(), new PasswordHasherService(),
-        Mock.Of<IEmailService>(), new UnitOfWork(session), configuration, new AuthAttemptTracker())
+        Mock.Of<IEmailService>(), new UnitOfWork(session), configuration, new AuthAttemptTracker(),
+        new SessionService(new SessionRepository(session), RefreshTokens(), configuration))
     {
         private static IPasswordHelper RefreshTokens()
         {

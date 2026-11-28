@@ -3,12 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BudgetTracker.Application.Service;
-using BudgetTracker.Core.Infrastructure.OutPut;
-using BudgetTracker.Core.Infrastructure.Services;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using Test.Integration;
 
 namespace Test.Contract;
@@ -42,6 +36,17 @@ public class ApiContractTest : DatabaseTest
         var response = await _factory.CreateClient().GetAsync("/api/Contact/GetAll");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    // HS512 exige chave de 64 bytes: com menos, a API subiria e todo login falharia.
+    [Test]
+    public void ShortSigningKey_StopsTheApiAtStartup()
+    {
+        using var factory = new ApiFactory(Configuration["ConnectionStrings:BudgetTracker"]!, new string('k', 63));
+
+        var error = Assert.Catch(() => factory.CreateClient());
+
+        Assert.That(error!.ToString(), Does.Contain("Jwt:Token"));
     }
 
     [Test]
@@ -238,68 +243,5 @@ public class ApiContractTest : DatabaseTest
         var response = await client.GetAsync(path);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"{path}: {await response.Content.ReadAsStringAsync()}");
         return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    /// <summary>A API real, com configuração de teste e serviços de terceiros falsos.</summary>
-    private sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
-    {
-        public FakeEmail Email { get; } = new();
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Testing");
-
-            // Todos os valores definidos aqui: nada de arquivo ou variável local é usado.
-            foreach (var (key, value) in new Dictionary<string, string>
-            {
-                ["ConnectionStrings:BudgetTracker"] = connectionString,
-                ["Jwt:Token"] = new string('t', 64),
-                ["Jwt:Issuer"] = "contract-test",
-                ["Jwt:Audience"] = "contract-test",
-                ["Jwt:TokenExpirationMinutes"] = "5",
-                ["Jwt:RefreshTokenExpirationMinutes"] = "60",
-                ["Base64EncryptionKey"] = Convert.ToBase64String(new byte[32]),
-                ["Base64EncryptionIV"] = Convert.ToBase64String(new byte[16]),
-                ["FrontEndUrl"] = "http://localhost:8081",
-                ["BrApi:Url"] = "http://localhost:1/",
-                ["Bacen:Url"] = "http://localhost:1",
-                ["Brevo:ApiKey"] = "test",
-            })
-                builder.UseSetting(key, value);
-
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton<IEmailService>(Email);
-                services.AddSingleton<IStockMarketService, FakeStockMarket>();
-                services.AddSingleton<IBacenService, FakeBacen>();
-            });
-        }
-    }
-
-    private sealed class FakeEmail : IEmailService
-    {
-        public List<(string Email, string Id, string Code)> Codes { get; } = [];
-
-        public Task SendCodeToEmailAsync(string email, string id, string token)
-        {
-            Codes.Add((email, id, token));
-            return Task.CompletedTask;
-        }
-
-        public Task SendVerificationEmailAsync(string email, string token) => Task.CompletedTask;
-    }
-
-    private sealed class FakeStockMarket : IStockMarketService
-    {
-        public Task<List<StockMarketResponse>> GetStockByTickerAsync(List<string> ticker) =>
-            Task.FromResult(ticker.Select(t => new StockMarketResponse { Ticker = t, PriceMarket = 30 }).ToList());
-
-        public Task<List<StockMarketResponse>> GetFundsByTickerAsync(List<string> ticker) => GetStockByTickerAsync(ticker);
-    }
-
-    private sealed class FakeBacen : IBacenService
-    {
-        public Task<IEnumerable<BacenOutPut>> GetHistoryCdiAsync(string from, string to) =>
-            Task.FromResult<IEnumerable<BacenOutPut>>([new BacenOutPut { Date = from, Value = 0.05m }]);
     }
 }
