@@ -59,6 +59,14 @@ internal sealed class FakeEmail : IEmailService
 
     public List<(string Email, string Code)> ResetCodes { get; } = [];
 
+    public List<(string Email, string Code)> DeletionCodes { get; } = [];
+
+    public Task SendAccountDeletionCodeAsync(string email, string code)
+    {
+        DeletionCodes.Add((email, code));
+        return Task.CompletedTask;
+    }
+
     public Task SendVerificationEmailAsync(string email, string token)
     {
         ResetCodes.Add((email, token));
