@@ -32,8 +32,9 @@ builder.Services.AddScoped<BudgetTracker.WebApi.Services.IExpiredTokenValidator,
 // ficam registrados (para um eventual fluxo de login Google), mas NÃO como padrão —
 // senão o challenge cairia num redirect 302 para o Google em vez de 401.
 var jwtToken = builder.Configuration["Jwt:Token"];
-if (string.IsNullOrWhiteSpace(jwtToken) || jwtToken.Length < 32)
-    throw new InvalidOperationException("Jwt:Token must be configured with at least 32 characters.");
+// Os tokens são assinados com HMAC-SHA512, que exige chave de pelo menos 64 bytes.
+if (string.IsNullOrWhiteSpace(jwtToken) || Encoding.UTF8.GetByteCount(jwtToken) < 64)
+    throw new InvalidOperationException("Jwt:Token must be configured with at least 64 bytes.");
 
 builder.Services.AddAuthentication(options =>
     {

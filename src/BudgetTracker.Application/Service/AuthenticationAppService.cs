@@ -24,7 +24,8 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
     IEmailService emailService,
     IUnitOfWork unitOfWork,
     IConfiguration configuration,
-    AuthAttemptTracker attempts) : IAuthenticationAppService
+    AuthAttemptTracker attempts,
+    SessionService sessions) : IAuthenticationAppService
 {
     private const int MaxLoginAttempts = 5;
     private const int MaxResetCodeAttempts = 5;
@@ -334,6 +335,7 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
             await _accountRepository.UpdateAsync(account);
             await _resetPasswordRepository.UpdateAsync(resetPassword);
             await _accountRepository.RevokeRefreshTokenAsync(account.Id);
+            await sessions.EndAllAsync(account.Id);
 
             _unitOfWork.Commit();
             _attempts.Clear(LoginKey(account.Id));
@@ -407,11 +409,7 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
 
             if (account.EmailVerified == false) throw new UnauthorizedAccessException("email is not verified");
 
-            return new TokenResponseDto()
-            {
-                AccessToken = CreateToken(account),
-                RefreshToken = await GenerateAndSaveRefreshToken(account)
-            };
+            return await StartSessionAsync(account);
         }
         catch
         {
@@ -419,7 +417,7 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
         }
     }
 
-    public async Task<string> LogOutAsync(long accountId)
+    public async Task<string> LogOutAsync(long accountId, long? sessionId)
     {
         try
         {
@@ -429,7 +427,10 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
                 throw new Exception("account not found");
 
             _unitOfWork.BeginTransaction();
-            await _accountRepository.RevokeRefreshTokenAsync(account.Id);
+            if (sessionId is long id)
+                await sessions.EndAsync(account.Id, id);
+            else
+                await _accountRepository.RevokeRefreshTokenAsync(account.Id);
             _unitOfWork.Commit();
 
             return "logged out successfully";
@@ -447,29 +448,39 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
 
         if (account is null) throw new UnauthorizedAccessException("invalid refresh token");
 
-        if (!account.IsActive || !IsRefreshTokenValid(account.RefreshToken, request.RefreshToken) || account.RefreshTokenExpiryTime <= DateTime.UtcNow)
+        if (request.SessionId is long sessionId)
         {
-            // Invalida o token mesmo quando rejeitado, para evitar reuso
-            try
+            var renewed = account.IsActive ? await sessions.RotateAsync(account.Id, sessionId, request.RefreshToken) : null;
+            if (renewed is null)
             {
-                _unitOfWork.BeginTransaction();
-                await _accountRepository.RevokeRefreshTokenAsync(account.Id);
-                _unitOfWork.Commit();
+                await sessions.EndAsync(account.Id, sessionId);
+                throw new UnauthorizedAccessException("invalid refresh token");
             }
-            catch
-            {
-                _unitOfWork.Rollback();
-                throw;
-            }
-            throw new UnauthorizedAccessException("invalid refresh token");
+
+            return Tokens(account, renewed);
         }
 
-        // Token válido — rotaciona: o novo sobrescreve o atual.
-        return new TokenResponseDto()
+        // Token emitido antes das sessões: vale uma renovação, que já cria a sessão deste aparelho.
+        var legacyValid = account.IsActive
+            && IsRefreshTokenValid(account.RefreshToken, request.RefreshToken)
+            && account.RefreshTokenExpiryTime > DateTime.UtcNow;
+
+        SessionService.Issued? issued;
+        try
         {
-            AccessToken = CreateToken(account),
-            RefreshToken = await GenerateAndSaveRefreshToken(account)
-        };
+            _unitOfWork.BeginTransaction();
+            // Revogado em qualquer caso, para o token antigo não ser reutilizado.
+            await _accountRepository.RevokeRefreshTokenAsync(account.Id);
+            issued = legacyValid ? await sessions.StartAsync(account.Id) : null;
+            _unitOfWork.Commit();
+        }
+        catch
+        {
+            _unitOfWork.Rollback();
+            throw;
+        }
+
+        return issued is null ? throw new UnauthorizedAccessException("invalid refresh token") : Tokens(account, issued);
     }
 
     // E-mail sem cadastro é bloqueado como um cadastrado, para o bloqueio não revelar quem existe.
@@ -494,13 +505,22 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
 
     private static string LoginKey(long accountId) => $"login:{accountId}";
 
-    private string CreateToken(Account account)
+    private async Task<TokenResponseDto> StartSessionAsync(Account account) => Tokens(account, await sessions.StartAsync(account.Id));
+
+    private TokenResponseDto Tokens(Account account, SessionService.Issued session) => new()
+    {
+        AccessToken = CreateToken(account, session.SessionId),
+        RefreshToken = session.RefreshToken
+    };
+
+    private string CreateToken(Account account, long sessionId)
     {
         var claims = new List<Claim>
             {
                 new(ClaimTypes.Name, account.Email),
                 new(ClaimTypes.NameIdentifier, account.Id.ToString()),
-                new(ClaimTypes.Role, account.Role)
+                new(ClaimTypes.Role, account.Role),
+                new(SessionService.SessionClaim, sessionId.ToString())
             };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration.GetValue<string>("Jwt:Token")));
@@ -516,29 +536,6 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
         );
 
         return new JwtSecurityTokenHandler().WriteToken(tokenDescripton);
-    }
-
-    private async Task<string> GenerateAndSaveRefreshToken(Account account)
-    {
-        try
-        {
-            var refreshToken = _passwordHelper.GenerateRefreshToken();
-
-            // No banco fica só o hash; o valor em claro vai apenas para o cliente.
-            account.RefreshToken = Sha256Hex(refreshToken);
-            account.RefreshTokenExpiryTime = DateTime.UtcNow.AddMinutes(configuration.GetValue<int>("Jwt:RefreshTokenExpirationMinutes"));
-
-            _unitOfWork.BeginTransaction();
-            await _accountRepository.UpdateAsync(account);
-            _unitOfWork.Commit();
-
-            return refreshToken;
-        }
-        catch
-        {
-            _unitOfWork.Rollback();
-            throw;
-        }
     }
 
     public async Task<TokenResponseDto?> SignInGoogleAsync(GoogleLoginRequestDto request)
@@ -563,11 +560,7 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
             throw new UnauthorizedAccessException("account is not active");
         }
 
-        return new TokenResponseDto
-        {
-            AccessToken = CreateToken(account),
-            RefreshToken = await GenerateAndSaveRefreshToken(account)
-        };
+        return await StartSessionAsync(account);
     }
 
     // Cadastro nunca confirmado com este e-mail: o Google provou quem é o dono, então a conta passa
@@ -586,6 +579,7 @@ public class AuthenticationAppService(IAccountRepository accountRepository,
             _unitOfWork.BeginTransaction();
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.RevokeRefreshTokenAsync(account.Id);
+            await sessions.EndAllAsync(account.Id);
             _unitOfWork.Commit();
         }
         catch

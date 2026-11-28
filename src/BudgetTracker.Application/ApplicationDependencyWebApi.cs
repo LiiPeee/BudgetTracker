@@ -13,6 +13,7 @@ public static class ApplicationDependencyWebApi
     {
         return services
         .AddSingleton(_ => new AuthAttemptTracker())
+        .AddScoped<SessionService>()
         .AddScoped<IAuthenticationAppService, AuthenticationAppService>()
         .AddScoped<IContactAppService, ContactAppService>()
         .AddScoped<ITransactionsAppService, TransactionsAppService>()

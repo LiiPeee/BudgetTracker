@@ -1,6 +1,7 @@
 
 using System.Security.Claims;
 using System.Text.Json;
+using BudgetTracker.Application.Service;
 using BudgetTracker.Core.Domain.Models.Output;
 using BudgetTracker.Core.Domain.Models.Request.Account;
 using BudgetTracker.Core.Domain.Service;
@@ -109,14 +110,15 @@ namespace BudgetTracker.WebApi.Controller
         [HttpPost("[action]")]
         public async Task<ActionResult<TokenResponseDto?>> RefreshTokenAsync(RefreshTokenAccountRequest request)
         {
-            var accountId = _expiredTokenValidator.GetAccountIdFromExpiredToken(Request.Headers.Authorization.ToString());
+            var token = _expiredTokenValidator.ReadExpiredToken(Request.Headers.Authorization.ToString());
 
-            if (accountId is null)
+            if (token is null)
                 return Unauthorized();
 
             var requestMapper = new RefreshTokenRequestDto()
             {
-                AccountId = accountId.Value,
+                AccountId = token.Value.AccountId,
+                SessionId = token.Value.SessionId,
                 RefreshToken = request.RefreshToken
             };
 
@@ -131,7 +133,9 @@ namespace BudgetTracker.WebApi.Controller
         {
             var accountId = long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            var result = await _accountAppService.LogOutAsync(accountId);
+            long? sessionId = long.TryParse(User.FindFirstValue(SessionService.SessionClaim), out var id) ? id : null;
+
+            var result = await _accountAppService.LogOutAsync(accountId, sessionId);
 
             if (result is null)
             {
