@@ -1,20 +1,49 @@
 # Banco de dados
 
-Scripts em `migrations/`, aplicados em ordem numérica.
+Scripts em `migrations/`, aplicados em ordem pelo executor `src/BudgetTracker.Migrations`, que registra
+cada script na tabela `schemaversions` para nunca rodar o mesmo duas vezes.
 
 | Script | O que é |
 |---|---|
-| `0001_baseline.sql` | Estrutura que produção já tinha em 27/11/2026. **Não rodar em produção.** |
-| `0002_fix_constraints.sql` | Correções de regras. Rodar em produção, depois de um backup. |
-| `0003_reference_data.sql` | Registros de apoio para bancos novos. Em produção não altera nada. |
+| `0001_baseline.sql` | Estrutura que produção já tinha em 27/11/2026 |
+| `0002_fix_constraints.sql` | Correções de regras |
+| `0003_reference_data.sql` | Registros de apoio (tipos, recorrências, categorias) |
 
-Para aplicar em produção (a senha é pedida na hora):
+## Uso
+
+A conexão vem de `ConnectionStrings__BudgetTracker`, a mesma variável da API. Não cole a senha em
+arquivos do repositório; defina a variável só no terminal.
 
 ```powershell
-psql -h <host> -U <usuario> -d <banco> -v ON_ERROR_STOP=1 -f db/migrations/0002_fix_constraints.sql
+$env:ConnectionStrings__BudgetTracker = "<connection string>"
 ```
 
-Em um banco novo, rode todos os scripts em ordem.
+```powershell
+dotnet run --project src/BudgetTracker.Migrations -- --list
+```
 
-A aplicação ainda é manual; a API não altera o banco sozinha. Toda mudança de estrutura entra como um
-novo script numerado, e todos os testes de integração rodam sobre eles.
+```powershell
+dotnet run --project src/BudgetTracker.Migrations
+```
+
+- `--list` só mostra o que está pendente.
+- Sem argumentos, aplica os pendentes.
+- Um banco que já tem tabelas, mas nenhum histórico, é recusado: a base recriaria tabelas existentes.
+
+## Produção: uma vez só
+
+Produção recebeu `0001` a `0003` à mão. Antes do primeiro uso, registre-os sem rodar:
+
+```powershell
+dotnet run --project src/BudgetTracker.Migrations -- --mark-applied 0003
+```
+
+Depois disso, `--list` deve responder `No pending migrations.`
+
+## Regras
+
+- Toda mudança de estrutura entra como um novo script numerado; scripts já aplicados nunca são editados.
+- Faça backup antes de aplicar em produção.
+- Enquanto houver versão antiga da API ou do app em uso, só mudanças que não quebram o que existe
+  (acrescentar coluna, não renomear nem remover).
+- Todos os testes de integração montam o banco com este executor.
