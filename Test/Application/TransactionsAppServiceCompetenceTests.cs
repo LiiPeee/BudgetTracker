@@ -164,6 +164,34 @@ public class TransactionsAppServiceCompetenceTests
         Assert.That(local, Is.EqualTo(new DateTime(2026, 10, 31, 22, 30, 0)));
     }
 
+    [TestCase(false, 1)]
+    [TestCase(true, 0)]
+    public async Task Dado_EscolhaDaPrimeiraParcela_Quando_Parcelar_Entao_ComecaNoMesEscolhido(bool currentMonth, int offset)
+    {
+        var today = AppClock.Now;
+        var request = Request(Recurrence.NONE, installments: 3, dayOfInstallment: 31);
+        request.FirstInstallmentInCurrentMonth = currentMonth;
+
+        await _service.CreateAsync(AccountId, request);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var month = new DateTime(today.Year, today.Month, 1).AddMonths(offset + i);
+            Assert.That(_saved[i].CompetenceDate, Is.EqualTo(new DateTime(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month))));
+            Assert.That(_saved[i].QuantityInstallment, Is.EqualTo($"{i + 1}/3"));
+        }
+    }
+
+    // App ou front antigo não manda o campo: continua começando no mês seguinte.
+    [TestCase("{}", false)]
+    [TestCase("{\"firstInstallmentInCurrentMonth\":true}", true)]
+    public void Dado_CorpoDaRequisicao_Quando_Ler_Entao_RespeitaACompatibilidade(string json, bool expected)
+    {
+        var request = System.Text.Json.JsonSerializer.Deserialize<CreateTrasactionRequest>(json)!;
+
+        Assert.That(request.FirstInstallmentInCurrentMonth, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task Dado_ParcelasComOCCASIONALLY_Quando_Criar_Entao_PushNaoSeAplica()
     {

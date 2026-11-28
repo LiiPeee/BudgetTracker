@@ -46,6 +46,10 @@ public class CreateTrasactionRequest
     [JsonPropertyName("dateOfInstallment")]
     public int? DateOfInstallment { get; set; }
 
+    // A compra já entrou na fatura deste mês? Ausente = começa no mês seguinte, como antes.
+    [JsonPropertyName("firstInstallmentInCurrentMonth")]
+    public bool FirstInstallmentInCurrentMonth { get; set; }
+
     [JsonConverter(typeof(JsonStringEnumConverter))]
     [JsonPropertyName("recurrence")]
     public Recurrence Recurrence { get; set; }
