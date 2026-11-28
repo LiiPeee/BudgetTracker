@@ -537,9 +537,11 @@ public class TransactionsAppService : ITransactionsAppService
             var day = request.DateOfInstallment ?? today.Day;
             List<Transactions> transactions = new List<Transactions>();
 
+            var monthsUntilFirst = request.FirstInstallmentInCurrentMonth ? 0 : 1;
+
             for (var i = 1; i <= request.NumberOfInstallment; i++)
             {
-                var month = firstOfMonth.AddMonths(i);
+                var month = firstOfMonth.AddMonths(monthsUntilFirst + i - 1);
                 // Dia 31 num mês de 30 (ou 28) dias vence no último dia daquele mês.
                 var dateInstallemnts = new DateTime(month.Year, month.Month,
                     Math.Min(day, DateTime.DaysInMonth(month.Year, month.Month)));
