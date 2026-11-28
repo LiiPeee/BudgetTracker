@@ -7,7 +7,6 @@ using BudgetTracker.Core.Domain.Models.Request.Stock;
 using BudgetTracker.Core.Domain.Utils;
 using BudgetTracker.Core.Infrastructure.Services;
 using BudgetTracker.Infrastructure.Persistence.Repository;
-using Dapper;
 using Google.Apis.Auth;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -15,71 +14,15 @@ using Npgsql;
 
 namespace Test.Integration;
 
-/// <summary>
-/// Roda os serviços sobre a estrutura real do banco (db/migrations). Só executa quando
-/// BUDGETTRACKER_TEST_DB aponta para um PostgreSQL descartável.
-/// </summary>
+/// <summary>Regras do banco que já contradisseram o app (ver 0002_fix_constraints.sql).</summary>
 [TestFixture]
-public class ProductionSchemaTest
+public class ProductionSchemaTest : DatabaseTest
 {
-    // Registros de apoio supostos pelo código; os de produção ainda não estão versionados.
-    private const string ReferenceData = """
-        INSERT INTO recurrence(id, name) VALUES (1,'NONE'),(2,'DAILY'),(3,'BIWEEKLY'),(4,'MONTHLY'),(5,'OCCASIONALLY');
-        INSERT INTO typecontact(id, name) VALUES (1,'PERSONAL'),(2,'BUSINESS');
-        INSERT INTO typetransaction(id, name) VALUES (1,'EXPENSE'),(2,'INCOME');
-        INSERT INTO category(name) VALUES ('MORADIA'),('ALIMENTACAO');
-        INSERT INTO account(firstname, lastname, email, password) VALUES ('a','a','a@example.test','x'),('b','b','b@example.test','x');
-        """;
-
-    private string _schemaName = null!;
-    private string _connectionString = null!;
-    private IConfiguration _configuration = null!;
-
-    [SetUp]
-    public async Task SetUp()
-    {
-        var baseConnection = Environment.GetEnvironmentVariable("BUDGETTRACKER_TEST_DB");
-        if (string.IsNullOrWhiteSpace(baseConnection))
-            Assert.Ignore("Defina BUDGETTRACKER_TEST_DB para rodar os testes de integração.");
-
-        _schemaName = $"it_{Guid.NewGuid():N}";
-        _connectionString = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = _schemaName }.ConnectionString;
-        _configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:BudgetTracker"] = _connectionString,
-                ["Jwt:Token"] = new string('k', 64),
-                ["Jwt:Issuer"] = "test",
-                ["Jwt:Audience"] = "test",
-                ["Jwt:TokenExpirationMinutes"] = "5",
-                ["Jwt:RefreshTokenExpirationMinutes"] = "5",
-            })
-            .Build();
-
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.ExecuteAsync($"CREATE SCHEMA {_schemaName};");
-
-        // As migrações em ordem, como em um banco novo.
-        foreach (var script in Directory.GetFiles(MigrationsDirectory(), "*.sql").Order())
-            await connection.ExecuteAsync(await File.ReadAllTextAsync(script));
-
-        await connection.ExecuteAsync(ReferenceData);
-    }
-
-    [TearDown]
-    public async Task TearDown()
-    {
-        if (_connectionString is null) return;
-
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.ExecuteAsync($"DROP SCHEMA IF EXISTS {_schemaName} CASCADE;");
-    }
-
     [Test]
     public async Task GoogleSignIn_CreatesAnAccountWithoutPassword()
     {
-        using var session = new DbSession(_configuration);
-        var service = new GoogleStubAuthService(session, _configuration);
+        using var session = new DbSession(Configuration);
+        var service = new GoogleStubAuthService(session, Configuration);
 
         var tokens = await service.SignInGoogleAsync(new GoogleLoginRequestDto("token"));
 
@@ -89,7 +32,7 @@ public class ProductionSchemaTest
     [Test]
     public async Task Subcategory_NameCanRepeat_AcrossAccountsAndCategories()
     {
-        foreach (var account in new long[] { 1, 2 })
+        foreach (var account in new[] { AccountId, OtherAccountId })
             await CreateContactAsync(account);
 
         await CreateTransactionAsync(1, "MORADIA");
@@ -112,29 +55,13 @@ public class ProductionSchemaTest
         Assert.That(await CountAsync("stock WHERE ticker = 'PETR4' AND quantity = 2"), Is.EqualTo(1));
 
         // O banco continua impedindo duas posições da mesma ação.
-        await using var connection = new NpgsqlConnection(_connectionString);
-        Assert.ThrowsAsync<PostgresException>(() => connection.ExecuteAsync(
+        Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
             "INSERT INTO stock(accountid, ticker, title, pricebuyed, isstock) VALUES (1, 'PETR4', 't', 1, true)"));
-    }
-
-    private static string MigrationsDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "BudgetTracker.sln")))
-            directory = directory.Parent;
-
-        return Path.Combine(directory!.FullName, "db", "migrations");
-    }
-
-    private async Task<long> CountAsync(string from)
-    {
-        await using var connection = new NpgsqlConnection(_connectionString);
-        return await connection.ExecuteScalarAsync<long>($"SELECT COUNT(1) FROM {from}");
     }
 
     private async Task CreateContactAsync(long accountId)
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
         await new ContactAppService(new ContactRepository(session), new AddressRepository(session), new UnitOfWork(session))
             .CreateAsync(accountId, new CreateContactRequest
             {
@@ -145,7 +72,7 @@ public class ProductionSchemaTest
 
     private async Task CreateTransactionAsync(long accountId, string category)
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
         var service = new TransactionsAppService(new TransactionsRepository(session), new CategoryRepository(session),
             new ContactRepository(session), new SubCategoryRepository(session), new AccountRepository(session), new UnitOfWork(session));
 
@@ -158,7 +85,7 @@ public class ProductionSchemaTest
 
     private async Task BuyAsync(string ticker, bool isStock)
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
         var market = new Mock<IStockMarketService>();
         market.Setup(m => m.GetStockByTickerAsync(It.IsAny<List<string>>())).ReturnsAsync([]);
 
