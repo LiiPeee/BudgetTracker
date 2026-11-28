@@ -7,7 +7,8 @@ Este é o roteiro que o assistente segue. Cada tarefa tem uma caixa para marcar 
 
 1. Uma tarefa por vez, em uma branch própria (`feat/<fase>-<assunto>`), com um PR pequeno.
 2. **TDD sempre:** teste falhando → código mínimo → refatoração. O PR mostra o teste que falhava.
-3. Commit, push e PR só quando o dono do projeto pedir. Merge é sempre dele.
+3. Commit, push e PR por pequenas entregas. Desde 28/11/2026 o dono autorizou o assistente a
+   mesclar quando o CI está verde e a análise indica que nada do que funciona quebra.
 4. Mudança de estrutura do banco só por migração numerada em `db/migrations`.
 5. Nada é refatorado sem um teste e2e ou de integração cobrindo o comportamento antes.
 6. Refatorar apenas o código que a tarefa toca. Sem reescrita geral.
@@ -317,8 +318,8 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [x] **0.6** Cobertura no CI, com a linha de base registrada. API: 68,5% das linhas antes dos testes de contrato,
   82,0% depois; o CI falha abaixo de 81%. Front: medir depois da atualização do Vitest (PR de dependências).
 - [x] **0.7** Testes de contrato HTTP das rotas atuais (autenticação e uma rota por controller).
-- [ ] **0.8** Ambiente e2e (seção 6.1) e Playwright no CI. *Teste:* um cenário de fumaça passa no CI.
-- [ ] **0.9** Cenários E01 a E13 da web como ela é hoje, antes de qualquer refatoração. Marcar os de
+- [x] **0.8** Ambiente e2e (seção 6.1) e Playwright no CI. *Teste:* um cenário de fumaça passa no CI.
+- [x] **0.9** Cenários E01 a E13 da web como ela é hoje, antes de qualquer refatoração. Marcar os de
   fumaça e agrupar por área para a sanidade.
 - [ ] **0.11** Bateria de fumaça pós-deploy e verificação de segredos no CI. *Teste:* um deploy quebrado de
   propósito em homologação (ou no ambiente e2e) é detectado.
@@ -335,14 +336,14 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
   *Testes primeiro:* duas sessões convivem; sair de uma não derruba a outra; reuso de token antigo
   revoga só aquela cadeia; redefinir senha revoga todas; sessão emitida antes da mudança renova uma vez.
   *Aceite:* contrato de `/Auth/RefreshToken` inalterado; E14 e E15.
-- [ ] **1.2 Exclusão de conta**, confirmada por código enviado por e-mail (vale para contas Google).
+- [x] **1.2 Exclusão de conta**, confirmada por código enviado por e-mail (vale para contas Google).
   *Testes:* nada sobra da conta; a outra fica intacta; falha no meio não apaga nada; código errado ou
   vencido é recusado; pedidos repetidos são limitados.
 - [x] **1.3** Origens do app no CORS, por configuração. *Teste de contrato:* origem do app aceita,
   desconhecida recusada.
 - [x] **1.4** `GET /api/AppConfig` com a versão mínima. *Teste de contrato.*
 - [ ] **1.5** Códigos de erro estáveis. *Teste:* cada erro de negócio tem código documentado.
-- [ ] **1.6** Limites de tamanho dos campos iguais aos do banco (CEP 20, telefone 30, nome 100 etc.).
+- [x] **1.6** Limites de tamanho dos campos iguais aos do banco (CEP 20, telefone 30, nome 100 etc.).
   *Teste:* excesso devolve 400 com mensagem clara, não 500.
 - [ ] **1.7** Limites de requisição por conta além de por IP (operadoras compartilham IP).
   *Teste:* duas contas no mesmo IP não se bloqueiam.
@@ -351,24 +352,24 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ### Fase 2 — Front preparado para plataformas (M)
 
-- [ ] **2.1** Porta `TokenStore` com adaptador web; `load()` antes de renderizar.
+- [x] **2.1** Porta `TokenStore` com adaptador web; `load()` antes de renderizar.
   *Teste de contrato primeiro.* Atenção a `lib/session.ts`, `scoped-storage.ts` e `ProtectedRoute.tsx`.
 - [ ] **2.2** Portas `Preferences` e `FileExporter`. *Teste de contrato; E12 e E13.*
 - [ ] **2.3** Porta `ExternalAuth`. *Teste:* a tela de login funciona com um adaptador falso.
-- [ ] **2.4** Tela de excluir conta e página pública de pedido de exclusão. *E16.*
-- [ ] **2.5** Aviso de atualização a partir de `AppConfig`. *Teste de componente; E17 na fase 4.*
+- [x] **2.4** Tela de excluir conta e página pública de pedido de exclusão. *E16.*
+- [x] **2.5** Aviso de atualização a partir de `AppConfig`. *Teste de componente; E17 na fase 4.*
 
 **Portão:** nenhuma mudança visível na web, além da exclusão de conta.
 
 ### Fase 3 — Layout para celular (M)
 
-- [ ] **3.1** E18 em 360×640 e 390×844, falhando antes das mudanças.
-- [ ] **3.2** Transações, ativos e orçamentos em cartões nas telas estreitas.
+- [x] **3.1** E18 em 360×640 e 390×844, falhando antes das mudanças.
+- [x] **3.2** Transações, ativos e orçamentos em cartões nas telas estreitas.
   *Teste:* todas as ações da tabela existem no cartão.
-- [ ] **3.3** Navegação inferior, áreas seguras e alvos de 44 px. *Teste:* medir os alvos no Playwright.
+- [x] **3.3** Navegação inferior, áreas seguras e alvos de 44 px. *Teste:* medir os alvos no Playwright.
 - [ ] **3.4** Teclado numérico, campo visível com teclado aberto, seletor de data. Quando houver parcelas,
   o campo passa a se chamar "Valor da parcela" e mostra o total. *Teste de componente.*
-- [ ] **3.5** Fontes empacotadas. *E2E:* página carrega as fontes com a rede externa bloqueada.
+- [x] **3.5** Fontes empacotadas. *E2E:* página carrega as fontes com a rede externa bloqueada.
 - [ ] **3.6** Verificação de acessibilidade automática nas telas principais.
 
 **Portão:** E01–E18 verdes; usável só com o polegar, nos temas claro e escuro.
@@ -377,14 +378,14 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 - [ ] **4.0** Experimento curto: Capacitor abrindo o app atual no aparelho e Maestro tocando dentro dele.
   Se o Maestro não for confiável com a tela web, escolher outra ferramenta antes de seguir.
-- [ ] **4.1** Projeto Capacitor na versão estável, requisitos conferidos. *Aceite:* build no CI.
-- [ ] **4.2** `TokenStore` no Keystore. *Mesma suíte de contrato; E21.*
+- [x] **4.1** Projeto Capacitor na versão estável, requisitos conferidos. *Aceite:* build no CI.
+- [x] **4.2** `TokenStore` no Keystore. *Mesma suíte de contrato; E21.*
 - [ ] **4.3** Botão voltar, barra de status, abertura e ícone. *Maestro:* voltar nunca fecha um formulário
   sem avisar.
 - [ ] **4.4** Login nativo com Google e client IDs na API. *Teste de integração do validador e roteiro manual.*
-- [ ] **4.5** CSV pelo compartilhamento do sistema. *Contrato do `FileExporter`; E12.*
+- [x] **4.5** CSV pelo compartilhamento do sistema. *Contrato do `FileExporter`; E12.*
 - [ ] **4.6** App Links. *Teste de links válidos e inválidos; E20.*
-- [ ] **4.7** Sem conexão e servidor lento. *E19.*
+- [x] **4.7** Sem conexão e servidor lento. *E19.*
 - [ ] **4.8** Pacote assinado gerado no CI.
 - [ ] **4.9** Cenários "app" no emulador do CI e em um aparelho real.
 
@@ -419,6 +420,26 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [ ] **7.7** Lista de verificação de versão: todos os testes, roteiro manual, backup, volta atrás.
 
 **Portão:** aprovado nas duas lojas, com publicação gradual.
+
+## 11.1 Situação em 28/11/2026
+
+**Feito:** itens marcados acima. Há um APK de depuração gerado pelo CI do front (job `android`,
+artefato `controle-financeiro-debug-apk`).
+
+**Parcial**
+- 2.2: `FileExporter` feito; `Preferences` adiado (no Android o armazenamento da WebView persiste;
+  rever no iOS).
+- 4.3: botão voltar, barra de status, splash e ícone feitos; falta avisar antes de descartar um
+  formulário preenchido.
+
+**Não verificado:** nada foi testado em aparelho ou emulador (4.0 e 4.9). O que é nativo (Keystore,
+compartilhamento, rede, botão voltar, barras, ícone) só tem testes com os plugins simulados.
+
+**Falta:** 0.10, 0.11, 1.5, 1.7, 2.3, 3.4, 3.6, 4.0, 4.4, 4.6, 4.8, 4.9 e fases 5 a 7.
+
+**Depende do dono:** testar o APK em um aparelho; nome e identificador definitivos; client ID do
+Google para Android (contas criadas pelo Google ainda não entram no app); chave de assinatura;
+conta no Google Play; trocar as credenciais expostas no histórico.
 
 ## 12. Riscos
 
