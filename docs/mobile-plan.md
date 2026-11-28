@@ -314,9 +314,9 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
   como aplicadas em produção. *Teste:* banco novo e banco existente chegam à mesma estrutura.
 - [x] **0.5** Testes de arquitetura (API) e regra de importação (front).
   *Teste:* uma referência proibida proposital faz falhar.
-- [x] **0.6** Cobertura no CI, com a linha de base registrada. API: 68,5% das linhas (WebApi 11,8%), o CI
-  falha abaixo de 68%. Front: medir depois da atualização do Vitest (PR de dependências).
-- [ ] **0.7** Testes de contrato HTTP das rotas atuais (autenticação e uma rota por controller).
+- [x] **0.6** Cobertura no CI, com a linha de base registrada. API: 68,5% das linhas antes dos testes de contrato,
+  82,0% depois; o CI falha abaixo de 81%. Front: medir depois da atualização do Vitest (PR de dependências).
+- [x] **0.7** Testes de contrato HTTP das rotas atuais (autenticação e uma rota por controller).
 - [ ] **0.8** Ambiente e2e (seção 6.1) e Playwright no CI. *Teste:* um cenário de fumaça passa no CI.
 - [ ] **0.9** Cenários E01 a E13 da web como ela é hoje, antes de qualquer refatoração. Marcar os de
   fumaça e agrupar por área para a sanidade.
