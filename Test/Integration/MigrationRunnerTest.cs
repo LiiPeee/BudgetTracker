@@ -60,18 +60,21 @@ public class MigrationRunnerTest
         Assert.That(await StructureAsync(schema), Is.EqualTo(before));
     }
 
+    // Produção recebeu 0001 a 0003 à mão; depois de registrá-los, só os scripts novos rodam.
     [Test]
-    public async Task ProductionMarkedAsApplied_MatchesANewDatabase()
+    public async Task ProductionMarkedAsApplied_RunsOnlyNewScripts_AndMatchesANewDatabase()
     {
         var production = await CreateSchemaAsync();
-        await ApplyFilesByHandAsync(production);
+        await ApplyFilesByHandAsync(production, MigrationFiles().Take(3));
         var fresh = await CreateSchemaAsync();
 
         var marked = Runner(production).MarkAsApplied("0003");
-        Runner(fresh).Upgrade();
+        var newer = Runner(production).Scripts.Skip(3).ToList();
 
         Assert.That(marked, Is.EqualTo(Runner(production).Scripts.Take(3)));
-        Assert.That(Runner(production).Pending(), Is.Empty);
+        Assert.That(Runner(production).Pending(), Is.EqualTo(newer));
+        Assert.That(Runner(production).Upgrade(), Is.EqualTo(newer));
+        Runner(fresh).Upgrade();
         Assert.That(await StructureAsync(production), Is.EqualTo(await StructureAsync(fresh)));
     }
 
@@ -99,9 +102,9 @@ public class MigrationRunnerTest
     }
 
     // Como produção recebeu os scripts: rodados à mão, sem histórico.
-    private async Task ApplyFilesByHandAsync(string schema)
+    private async Task ApplyFilesByHandAsync(string schema, IEnumerable<string>? files = null)
     {
-        foreach (var file in MigrationFiles())
+        foreach (var file in files ?? MigrationFiles())
             await ExecuteAsync(schema, await File.ReadAllTextAsync(file));
     }
 

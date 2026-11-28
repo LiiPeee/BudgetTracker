@@ -24,6 +24,7 @@ public class AuthServiceTest
     private Mock<IEmailService>            _emailService;
     private Mock<IUnitOfWork>              _unitOfWork;
     private Mock<IConfiguration>           _configuration;
+    private Mock<ISessionRepository>       _sessionRepo;
     private AuthenticationAppService       _service;
     private FakeTime                       _time;
 
@@ -43,6 +44,8 @@ public class AuthServiceTest
         _emailService      = new Mock<IEmailService>();
         _unitOfWork        = new Mock<IUnitOfWork>();
         _configuration     = new Mock<IConfiguration>();
+        _sessionRepo       = new Mock<ISessionRepository>();
+        _sessionRepo.Setup(r => r.CreateAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>())).ReturnsAsync(42);
 
         _time              = new FakeTime();
 
@@ -54,7 +57,8 @@ public class AuthServiceTest
             _emailService.Object,
             _unitOfWork.Object,
             _configuration.Object,
-            new AuthAttemptTracker(_time));
+            new AuthAttemptTracker(_time),
+            new SessionService(_sessionRepo.Object, _passwordHelper.Object, _configuration.Object));
     }
 
     private sealed class FakeTime : TimeProvider
@@ -586,7 +590,7 @@ public class AuthServiceTest
         account.RefreshToken = "old-token";
         _accountRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(account);
 
-        var result = await _service.LogOutAsync(1);
+        var result = await _service.LogOutAsync(1, null);
 
         Assert.That(result, Is.EqualTo("logged out successfully"));
         _accountRepo.Verify(r => r.RevokeRefreshTokenAsync(1), Times.Once);
@@ -595,11 +599,23 @@ public class AuthServiceTest
     }
 
     [Test]
+    public async Task LogOutAsync_WithSession_EndsOnlyThatSession()
+    {
+        _accountRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(BuildActiveAccount());
+
+        await _service.LogOutAsync(1, 7);
+
+        _sessionRepo.Verify(r => r.EndAsync(7, 1), Times.Once);
+        _sessionRepo.Verify(r => r.EndAllAsync(It.IsAny<long>()), Times.Never);
+        _accountRepo.Verify(r => r.RevokeRefreshTokenAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Test]
     public async Task LogOutAsync_AccountNotFound_ThrowsAndRollsBack()
     {
         _accountRepo.Setup(r => r.GetByIdAsync(It.IsAny<long>())).ReturnsAsync((Account?)null);
 
-        var ex = Assert.ThrowsAsync<Exception>(() => _service.LogOutAsync(99));
+        var ex = Assert.ThrowsAsync<Exception>(() => _service.LogOutAsync(99, null));
 
         Assert.That(ex!.Message, Does.Contain("account not found"));
         _unitOfWork.Verify(u => u.Rollback(), Times.Once);
@@ -611,7 +627,7 @@ public class AuthServiceTest
         _accountRepo.Setup(r => r.GetByIdAsync(It.IsAny<long>())).ReturnsAsync(BuildActiveAccount());
         _accountRepo.Setup(r => r.RevokeRefreshTokenAsync(It.IsAny<long>())).ThrowsAsync(new Exception("db error"));
 
-        Assert.ThrowsAsync<Exception>(() => _service.LogOutAsync(1));
+        Assert.ThrowsAsync<Exception>(() => _service.LogOutAsync(1, null));
 
         _unitOfWork.Verify(u => u.Rollback(), Times.Once);
     }
@@ -638,7 +654,37 @@ public class AuthServiceTest
 
         Assert.That(result, Is.Not.Null);
         Assert.That(result!.RefreshToken, Is.EqualTo("new-refresh-token"));
-        Assert.That(account.RefreshToken, Is.EqualTo(Sha256Hex("new-refresh-token")), "only the hash is stored");
+        _sessionRepo.Verify(r => r.CreateAsync(1, Sha256Hex("new-refresh-token"), It.IsAny<DateTimeOffset>()), Times.Once, "only the hash is stored");
+        _accountRepo.Verify(r => r.RevokeRefreshTokenAsync(1), Times.Once, "the old token is valid once");
+    }
+
+    [Test]
+    public async Task RefreshTokenAsync_WithSession_RotatesOrEndsThatSession()
+    {
+        SetupJwt();
+        _accountRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(BuildActiveAccount());
+        _passwordHelper.Setup(p => p.GenerateRefreshToken()).Returns("rotated");
+        _sessionRepo.Setup(r => r.RotateAsync(5, 1, Sha256Hex("good"), Sha256Hex("rotated"), It.IsAny<DateTimeOffset>())).ReturnsAsync(true);
+
+        var ok = await _service.RefreshTokenAsync(new RefreshTokenRequestDto { AccountId = 1, SessionId = 5, RefreshToken = "good" });
+
+        Assert.That(ok!.RefreshToken, Is.EqualTo("rotated"));
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.RefreshTokenAsync(new RefreshTokenRequestDto { AccountId = 1, SessionId = 5, RefreshToken = "reused" }));
+        _sessionRepo.Verify(r => r.EndAsync(5, 1), Times.AtLeastOnce);
+        _accountRepo.Verify(r => r.RevokeRefreshTokenAsync(It.IsAny<long>()), Times.Never, "other devices keep their sessions");
+    }
+
+    [Test]
+    public void RefreshTokenAsync_InactiveAccountWithSession_IsRejected()
+    {
+        var account = BuildActiveAccount();
+        account.IsActive = false;
+        _accountRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(account);
+
+        Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _service.RefreshTokenAsync(new RefreshTokenRequestDto { AccountId = 1, SessionId = 5, RefreshToken = "good" }));
+        _sessionRepo.Verify(r => r.RotateAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>()), Times.Never);
     }
 
     [Test]
@@ -738,8 +784,10 @@ public class AuthServiceTest
     // ── SignInGoogleAsync ────────────────────────────────────────────────────
 
     private sealed class GoogleAuthService(Google.Apis.Auth.GoogleJsonWebSignature.Payload payload, IAccountRepository accounts,
-        IResetPasswordRepository resets, IPasswordHelper helper, IEmailService email, IUnitOfWork unitOfWork, IConfiguration configuration)
-        : AuthenticationAppService(accounts, resets, helper, new PasswordHasherService(), email, unitOfWork, configuration, new AuthAttemptTracker())
+        IResetPasswordRepository resets, IPasswordHelper helper, IEmailService email, IUnitOfWork unitOfWork, IConfiguration configuration,
+        ISessionRepository sessions)
+        : AuthenticationAppService(accounts, resets, helper, new PasswordHasherService(), email, unitOfWork, configuration, new AuthAttemptTracker(),
+            new SessionService(sessions, helper, configuration))
     {
         protected override Task<Google.Apis.Auth.GoogleJsonWebSignature.Payload> ValidateGoogleTokenAsync(string idToken)
             => Task.FromResult(payload);
@@ -747,7 +795,8 @@ public class AuthServiceTest
 
     private GoogleAuthService BuildGoogleService(bool emailVerified) => new(
         new Google.Apis.Auth.GoogleJsonWebSignature.Payload { Email = "user@test.com", EmailVerified = emailVerified },
-        _accountRepo.Object, _resetPasswordRepo.Object, _passwordHelper.Object, _emailService.Object, _unitOfWork.Object, _configuration.Object);
+        _accountRepo.Object, _resetPasswordRepo.Object, _passwordHelper.Object, _emailService.Object, _unitOfWork.Object, _configuration.Object,
+        _sessionRepo.Object);
 
     [Test]
     public void SignInGoogleAsync_UnverifiedGoogleEmail_Throws()

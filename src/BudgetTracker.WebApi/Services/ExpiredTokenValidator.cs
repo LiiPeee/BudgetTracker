@@ -1,6 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using BudgetTracker.WebApi.Services;
+using BudgetTracker.Application.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -18,7 +18,9 @@ public class ExpiredTokenValidator : IExpiredTokenValidator
         _baseParameters = options.Get(JwtBearerDefaults.AuthenticationScheme).TokenValidationParameters;
     }
 
-    public long? GetAccountIdFromExpiredToken(string? authorizationHeader)
+    public long? GetAccountIdFromExpiredToken(string? authorizationHeader) => ReadExpiredToken(authorizationHeader)?.AccountId;
+
+    public (long AccountId, long? SessionId)? ReadExpiredToken(string? authorizationHeader)
     {
         if (string.IsNullOrWhiteSpace(authorizationHeader))
             return null;
@@ -38,8 +40,11 @@ public class ExpiredTokenValidator : IExpiredTokenValidator
         try
         {
             var principal = handler.ValidateToken(token, parameters, out _);
-            var claimValue = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            return long.TryParse(claimValue, out var id) ? id : null;
+            if (!long.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var accountId))
+                return null;
+
+            long? sessionId = long.TryParse(principal.FindFirst(SessionService.SessionClaim)?.Value, out var id) ? id : null;
+            return (accountId, sessionId);
         }
         catch
         {
