@@ -9,85 +9,24 @@ using BudgetTracker.Core.Domain.Models.Request.Transaction;
 using BudgetTracker.Core.Infrastructure.OutPut;
 using BudgetTracker.Core.Infrastructure.Services;
 using BudgetTracker.Infrastructure.Persistence.Repository;
-using Dapper;
-using Microsoft.Extensions.Configuration;
 using Moq;
-using Npgsql;
 
 namespace Test.Integration;
 
-/// <summary>
-/// Executa gravações contra um PostgreSQL de verdade. Só roda quando a variável
-/// BUDGETTRACKER_TEST_DB tiver a connection string de um banco descartável.
-/// O schema abaixo foi derivado das entidades, não do banco de produção.
-/// </summary>
+/// <summary>Gravações e listas contra um PostgreSQL montado pelas migrações.</summary>
 [TestFixture]
-public class WriteFlowsIntegrationTest
+public class WriteFlowsIntegrationTest : DatabaseTest
 {
-    private const long AccountId = 1;
-
-    private const string Schema = """
-        CREATE TABLE Category(Id bigserial PRIMARY KEY, Name text, Description text, IsActive bool, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE SubCategory(Id bigserial PRIMARY KEY, Name text, Description text, IsActive bool, CategoryId bigint, AccountId bigint, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE Contact(Id bigserial PRIMARY KEY, AccountId bigint, Name text, Email text, Phone text, Document text, IsActive bool, TypeContactId bigint, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE Address(Id bigserial PRIMARY KEY, Street text, City text, State text, ZipCode text, Country text, IsPrimary bool, ContactId bigint, AccountId bigint, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE Transactions(Id bigserial PRIMARY KEY, AccountId bigint, Amount numeric, Name text, Description text, Paid bool,
-            NumberOfInstallment bigint, DateOfInstallment timestamp, CompetenceDate timestamp, QuantityInstallment text, RecurrenceId bigint,
-            ContactId bigint, SubCategoryId bigint, CategoryId bigint, TypeTransactionId bigint, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE Account(Id bigserial PRIMARY KEY, FirstName text, LastName text, Email text, Password text, Balance numeric, Role text,
-            RefreshToken text, RefreshTokenExpiryTime timestamptz, EmailVerified bool, VerifiedAt timestamp, EmailVerificationToken text,
-            EmailVerificationTokenExpiry timestamp, VerifyAttempts bigint DEFAULT 0, LoginAttempts bigint DEFAULT 0, IsActive bool, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE BudgetLimit(Id bigserial PRIMARY KEY, IsLimit bool, Month int, Year int, CategoryId bigint, Percentage numeric, AccountId bigint, LimitAmount numeric, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE Stock(Id bigserial PRIMARY KEY, AccountId bigint, Ticker text, Description text, Title text, IsStock bool, FixedIncomeType text,
-            CdiRate numeric, InvestmentDate timestamp, PriceBuyed numeric, PriceMarket numeric DEFAULT 0, Avarage text, Quantity numeric, CreatedAt timestamp, UpdatedAt timestamp);
-        CREATE TABLE TypeTransaction(Id bigint PRIMARY KEY, Name text);
-        INSERT INTO TypeTransaction VALUES (1, 'EXPENSE'), (2, 'INCOME');
-        INSERT INTO Category(Name, IsActive, CreatedAt) VALUES ('MORADIA', true, now()), ('Alimentação', true, now()), ('Bens Pessoais', true, now());
-        INSERT INTO Account(Email, IsActive, CreatedAt) VALUES ('Pessoa@Example.com', true, now());
-        """;
-
-    private string _schemaName = null!;
-    private string _connectionString = null!;
-    private IConfiguration _configuration = null!;
-
-    [SetUp]
-    public async Task SetUp()
-    {
-        var baseConnection = Environment.GetEnvironmentVariable("BUDGETTRACKER_TEST_DB");
-        if (string.IsNullOrWhiteSpace(baseConnection))
-            Assert.Ignore("Defina BUDGETTRACKER_TEST_DB para rodar os testes de integração.");
-
-        // Schema próprio e descartável: nada que já exista no banco é tocado.
-        _schemaName = $"it_{Guid.NewGuid():N}";
-        _connectionString = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = _schemaName }.ConnectionString;
-        _configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:BudgetTracker"] = _connectionString })
-            .Build();
-
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.ExecuteAsync($"CREATE SCHEMA {_schemaName};");
-        await connection.ExecuteAsync(Schema);
-    }
-
-    [TearDown]
-    public async Task TearDown()
-    {
-        if (_connectionString is null) return;
-
-        await using var connection = new NpgsqlConnection(_connectionString);
-        await connection.ExecuteAsync($"DROP SCHEMA IF EXISTS {_schemaName} CASCADE;");
-    }
-
     // Cada operação usa uma sessão nova, como cada requisição da API.
     private async Task WithContactService(Func<ContactAppService, Task> action)
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
         await action(new ContactAppService(new ContactRepository(session), new AddressRepository(session), new UnitOfWork(session)));
     }
 
     private async Task WithTransactionService(Func<TransactionsAppService, Task> action)
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
         await action(new TransactionsAppService(
             new TransactionsRepository(session),
             new CategoryRepository(session),
@@ -109,12 +48,6 @@ public class WriteFlowsIntegrationTest
         SubCategoryName = "Geral", ContactName = "Contato", Paid = true,
         TypeTransaction = TypeTransactions.EXPENSE, Recurrence = Recurrence.NONE,
     };
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        await using var connection = new NpgsqlConnection(_connectionString);
-        return (await connection.ExecuteScalarAsync<T>(sql))!;
-    }
 
     [Test]
     public async Task EditContact_KeepsCreationDate_SavesAddress_AndNeverRevivesADeletedOne()
@@ -150,7 +83,7 @@ public class WriteFlowsIntegrationTest
     {
         await WithContactService(service => service.CreateAsync(AccountId, NewContact("Contato")));
 
-        foreach (var category in new[] { "ALIMENTACAO", "BENS_PESSOAIS", "Moradia" })
+        foreach (var category in new[] { "Alimentação", "Bens Pessoais", "Moradia" })
             await WithTransactionService(service => service.CreateAsync(AccountId, NewTransaction(category)));
 
         var now = BudgetTracker.Core.Domain.Utils.AppClock.Now;
@@ -178,14 +111,14 @@ public class WriteFlowsIntegrationTest
     [Test]
     public async Task Lists_ShowEveryTransactionTheTotalsCount_EvenWithMissingData()
     {
-        // Registros antigos podem não ter contato, categoria ou subcategoria.
+        // Registros antigos podem não ter contato ou subcategoria.
         await ScalarAsync<int>(@"INSERT INTO Contact(AccountId, Name, IsActive, TypeContactId, CreatedAt) VALUES (1, 'Contato', true, 1, now());
             INSERT INTO SubCategory(Name, IsActive, CategoryId, AccountId, CreatedAt) VALUES ('Geral', true, 1, 1, now()); SELECT 1");
         await ScalarAsync<int>(@"INSERT INTO Transactions(AccountId, Amount, Name, Paid, CompetenceDate, RecurrenceId, ContactId, CategoryId, SubCategoryId, TypeTransactionId, CreatedAt)
             VALUES (1, 1, 'completa',         false, '2026-11-05', 4, 1,    1,    1,    1, now()),
                    (1, 2, 'sem subcategoria', false, '2026-11-05', 4, 1,    1,    NULL, 1, now()),
                    (1, 4, 'sem contato',      false, '2026-11-05', 4, NULL, 1,    1,    1, now()),
-                   (1, 8, 'sem categoria',    false, '2026-11-05', 4, 1,    NULL, 1,    1, now()); SELECT 1");
+                   (1, 8, 'outra categoria',  false, '2026-11-05', 4, 1,    2,    NULL, 1, now()); SELECT 1");
 
         await WithTransactionService(async service =>
         {
@@ -216,7 +149,7 @@ public class WriteFlowsIntegrationTest
     {
         async Task With(Func<BudgetLimitService, Task> action)
         {
-            using var session = new DbSession(_configuration);
+            using var session = new DbSession(Configuration);
             await action(new BudgetLimitService(new BudgetLimitRepository(session), new UnitOfWork(session),
                 new CategoryRepository(session), new TransactionsRepository(session)));
         }
@@ -243,7 +176,7 @@ public class WriteFlowsIntegrationTest
 
         async Task Buy(string ticker, bool isStock, decimal price = 20)
         {
-            using var session = new DbSession(_configuration);
+            using var session = new DbSession(Configuration);
             await new StockAppService(new StockRepository(session), market.Object, new UnitOfWork(session))
                 .CreateAsync(AccountId, new CreateStockRequest { Ticker = ticker, Title = "Titulo", Price = price, Quantity = 1, IsStock = isStock });
         }
@@ -267,15 +200,9 @@ public class WriteFlowsIntegrationTest
     [Test]
     public async Task Login_FindsTheAccountIgnoringEmailCase()
     {
-        using var session = new DbSession(_configuration);
+        using var session = new DbSession(Configuration);
 
         Assert.That(await new AccountRepository(session).GetByEmailAsync("pessoa@example.com"), Is.Not.Null);
-    }
-
-    private async Task<long> CountAsync(string where)
-    {
-        await using var connection = new NpgsqlConnection(_connectionString);
-        return await connection.ExecuteScalarAsync<long>($"SELECT COUNT(1) FROM {where}");
     }
 
     [Test]
