@@ -19,6 +19,10 @@ RUN dotnet publish src/BudgetTracker.WebApi/BudgetTracker.WebApi.csproj \
         -c Release \
         -o /app/publish \
         --no-restore
+RUN dotnet publish src/BudgetTracker.Migrations/BudgetTracker.Migrations.csproj \
+        -c Release \
+        -o /app/publish/migrations \
+        --no-restore
 
 # ── Stage 2: runtime ──────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
@@ -36,4 +40,6 @@ USER appuser
 ENV ASPNETCORE_URLS=http://+:${PORT:-8080}
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "BudgetTracker.WebApi.dll"]
+# As migrações rodam antes da API. Se falharem (ou forem recusadas), o container não sobe e o
+# deploy anterior continua no ar. SKIP_MIGRATIONS=true pula esta etapa numa emergência.
+ENTRYPOINT ["sh", "-c", "if [ \"$SKIP_MIGRATIONS\" != \"true\" ]; then dotnet migrations/BudgetTracker.Migrations.dll || exit 1; fi; exec dotnet BudgetTracker.WebApi.dll"]

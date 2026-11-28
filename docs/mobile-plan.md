@@ -68,7 +68,7 @@ layout próprio, funções financeiras novas.
 | A1 | **Capacitor** sobre o React atual | Um só código para web e celular | React Native: telas teriam de ser refeitas |
 | A2 | **Portas e adaptadores** no front para tudo que depende do aparelho | Telas não sabem onde estão; testes usam adaptadores falsos | `if (isNative)` espalhado |
 | A3 | Manter a arquitetura em camadas da API e reforçar a regra de dependência | Já existe e funciona | Trocar de arquitetura |
-| A4 | Migrações SQL numeradas, executadas por DbUp em passo separado do início da API | Combina com Dapper; mesmo esquema em testes e produção | EF Core só para migrar |
+| A4 | Migrações SQL numeradas, executadas por DbUp antes da API, no mesmo container; falha impede a API nova de subir | Combina com Dapper; mesmo esquema em testes e produção; sem passo manual a cada deploy | EF Core só para migrar; passo manual |
 | A5 | Uma sessão por aparelho, em tabela própria | Web e celular ao mesmo tempo; revogação individual | Token único por conta |
 | A6 | API só evolui de forma aditiva; mudança que quebra exige versão mínima do app | App instalado não atualiza na hora | Publicar front e API juntos |
 | A7 | E2E contra API e banco reais; só os serviços de terceiros são falsos | Pega erros de esquema, SQL e contrato | Simular a API no navegador |
