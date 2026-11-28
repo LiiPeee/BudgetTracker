@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 env:
-  # Linha de base medida em 28/11/2026 (68,5%). Só sobe: aumente quando a cobertura crescer.
-  COVERAGE_MIN: 68
+  # Medida em 28/11/2026: 82,0% com os testes de contrato. Só sobe: aumente quando a cobertura crescer.
+  COVERAGE_MIN: 81
 
 jobs:
   test:
