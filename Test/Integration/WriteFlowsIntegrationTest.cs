@@ -113,11 +113,11 @@ public class WriteFlowsIntegrationTest : DatabaseTest
         // Registros antigos podem não ter contato ou subcategoria.
         await ScalarAsync<int>(@"INSERT INTO Contact(AccountId, Name, IsActive, TypeContactId, CreatedAt) VALUES (1, 'Contato', true, 1, now());
             INSERT INTO SubCategory(Name, IsActive, CategoryId, AccountId, CreatedAt) VALUES ('Geral', true, 1, 1, now()); SELECT 1");
-        await ScalarAsync<int>(@"INSERT INTO Transactions(AccountId, Amount, Name, Paid, CompetenceDate, RecurrenceId, ContactId, CategoryId, SubCategoryId, TypeTransactionId, CreatedAt)
-            VALUES (1, 1, 'completa',         false, '2026-11-05', 4, 1,    1,    1,    1, now()),
-                   (1, 2, 'sem subcategoria', false, '2026-11-05', 4, 1,    1,    NULL, 1, now()),
-                   (1, 4, 'sem contato',      false, '2026-11-05', 4, NULL, 1,    1,    1, now()),
-                   (1, 8, 'outra categoria',  false, '2026-11-05', 4, 1,    2,    NULL, 1, now()); SELECT 1");
+        await ScalarAsync<int>(@"INSERT INTO Transactions(AccountId, Amount, Name, Paid, CompetenceDate, RecurrenceId, ContactId, CategoryId, SubCategoryId, TypeTransactionId, CreatedAt, QuantityInstallment)
+            VALUES (1, 1, 'completa',         false, '2026-11-05', 4, 1,    1,    1,    1, now(), '1/2'),
+                   (1, 2, 'sem subcategoria', false, '2026-11-05', 4, 1,    1,    NULL, 1, now(), '1/2'),
+                   (1, 4, 'sem contato',      false, '2026-11-05', 4, NULL, 1,    1,    1, now(), '1/2'),
+                   (1, 8, 'outra categoria',  false, '2026-11-05', 4, 1,    2,    NULL, 1, now(), '1/2'); SELECT 1");
 
         await WithTransactionService(async service =>
         {
@@ -140,6 +140,31 @@ public class WriteFlowsIntegrationTest : DatabaseTest
             var byCategory = await service.FilterTransactionsByCategoryAsync(AccountId, "MORADIA", type, 11, 2026);
             Assert.That((byContact.TotalRecords, byContact.Items.Sum(i => i.Amount)), Is.EqualTo((3, 11m)));
             Assert.That((byCategory.TotalRecords, byCategory.Items.Sum(i => i.Amount)), Is.EqualTo((3, 7m)));
+        });
+    }
+
+    // "Somente parceladas" lista o que tem parcelas, qualquer que seja a recorrência escolhida.
+    [Test]
+    public async Task InstallmentsFilter_ListsInstallmentPurchases_NotMonthlyRecurrences()
+    {
+        await WithContactService(service => service.CreateAsync(AccountId, NewContact("Contato")));
+        var installments = NewTransaction("MORADIA");
+        installments.TransactionName = "Parcelada";
+        installments.NumberOfInstallment = 2;
+        installments.DateOfInstallment = 10;
+        installments.FirstInstallmentInCurrentMonth = true;
+        await WithTransactionService(service => service.CreateAsync(AccountId, installments));
+        var monthly = NewTransaction("MORADIA");
+        monthly.TransactionName = "Mensal sem parcelas";
+        monthly.Recurrence = Recurrence.MONTHLY;
+        await WithTransactionService(service => service.CreateAsync(AccountId, monthly));
+
+        var now = BudgetTracker.Core.Domain.Utils.AppClock.Now;
+        await WithTransactionService(async service =>
+        {
+            var page = await service.FilterAllInstallmentsAsync(AccountId, now.Month, now.Year, BudgetTracker.Core.Domain.Entities.TypeTransaction.EXPENSE);
+            Assert.That(page.Items.Select(i => (i.Name, i.QuantityOfInstallment)), Is.EqualTo(new[] { ("Parcelada", "1/2") }));
+            Assert.That(page.TotalRecords, Is.EqualTo(1));
         });
     }
 

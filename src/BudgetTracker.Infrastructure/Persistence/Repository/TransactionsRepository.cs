@@ -201,6 +201,7 @@ SELECT {TransactionWithContactAndCategoryColumns}
         };
     }
 
+    // Parcelas são as linhas com "1/3", "2/3"...: a recorrência escolhida não importa.
     public async Task<IPagedResult<Transactions>> FilterAllInstallmentsAsync(long accountId, long month, long year, string type, int pageNumber = 1)
     {
         const int pageSize = 10;
@@ -218,7 +219,7 @@ SELECT {TransactionWithContactAndCategoryColumns}
         WHERE t.AccountId = @AccountId
             AND (EXTRACT(MONTH FROM t.CompetenceDate) = @Month
             AND EXTRACT(YEAR FROM t.CompetenceDate) = @Year)
-            AND t.RecurrenceId = @RecurrenceId
+            AND t.QuantityInstallment IS NOT NULL
             AND tp.Name = @Type
         ORDER BY t.Id DESC
         LIMIT @PageSize OFFSET @OffSet;
@@ -231,14 +232,14 @@ SELECT {TransactionWithContactAndCategoryColumns}
         INNER JOIN TypeTransaction tp ON t.TypeTransactionId = tp.Id
         WHERE t.AccountId = @AccountId
             AND (EXTRACT(MONTH FROM t.CompetenceDate) = @Month AND EXTRACT(YEAR FROM t.CompetenceDate) = @Year)
-            AND t.RecurrenceId = @RecurrenceId
+            AND t.QuantityInstallment IS NOT NULL
             AND tp.Name = @Type;";
 
         await _db.OpenAsync();
 
         using var multi = await _db._connection.QueryMultipleAsync(
             query,
-            new { AccountId = accountId, Month = month, Type = type, Year = year, RecurrenceId = (long)Recurrence.MONTHLY, OffSet = offset, PageSize = pageSize },
+            new { AccountId = accountId, Month = month, Type = type, Year = year, OffSet = offset, PageSize = pageSize },
             _db._transaction);
 
         var items = multi.Read<Transactions, Contact, Category, SubCategory,Transactions>(
