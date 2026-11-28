@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using BudgetTracker.Core.Domain.Exceptions;
 
@@ -37,6 +38,10 @@ public class GlobalExceptionMiddleware
         var (statusCode, safeMessage, errorCode) = exception switch
         {
             DomainException domain => (domain.StatusCode, domain.Message, domain.Code),
+            // O banco recusou o tamanho (22001) ou o valor (22003): é erro de quem enviou. Tratar
+            // aqui cobre toda rota e segue os tamanhos reais das colunas.
+            DbException { SqlState: "22001" } => (StatusCodes.Status400BadRequest, "a field is longer than allowed", "bad_request"),
+            DbException { SqlState: "22003" } => (StatusCodes.Status400BadRequest, "a number is out of range", "bad_request"),
             ArgumentException => (StatusCodes.Status400BadRequest, exception.Message, "bad_request"),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, exception.Message, "unauthorized"),
             KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message, "not_found"),
