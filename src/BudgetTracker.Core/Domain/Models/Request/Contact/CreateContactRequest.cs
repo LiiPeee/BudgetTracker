@@ -2,7 +2,7 @@ using BudgetTracker.Core.Domain.Enum;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
-namespace BudgetTracker.Application.Dtos.Request;
+namespace BudgetTracker.Core.Domain.Models.Request.Contact;
 
 public class CreateContactRequest
 {
