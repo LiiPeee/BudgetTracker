@@ -135,11 +135,12 @@ builder.Services.Configure<IpRateLimitOptions>(options =>
     // como X-Real-IP direto da requisição permitiria forjá-lo para escapar do limite.
     options.RealIpHeader = null;
     options.ClientIdHeader = "X-ClientId";
+    // Configuráveis para o ambiente e2e, que cria muitas contas seguidas; sem configuração valem os padrões.
     options.GeneralRules =
     [
-        new RateLimitRule { Endpoint = "*", Period = "1m", Limit = 100 },
+        new RateLimitRule { Endpoint = "*", Period = "1m", Limit = builder.Configuration.GetValue("RateLimit:GeneralPerMinute", 100) },
         // Limite rígido contra força bruta nas rotas de autenticação.
-        new RateLimitRule { Endpoint = "*:/api/auth/*", Period = "10s", Limit = 5 }
+        new RateLimitRule { Endpoint = "*:/api/auth/*", Period = "10s", Limit = builder.Configuration.GetValue("RateLimit:AuthPer10Seconds", 5) }
     ];
 });
 

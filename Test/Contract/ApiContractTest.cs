@@ -215,6 +215,23 @@ public class ApiContractTest : DatabaseTest
         Assert.That(statuses.Last(), Is.EqualTo(HttpStatusCode.TooManyRequests));
     }
 
+    [Test]
+    public async Task RateLimits_FollowConfiguration()
+    {
+        using var factory = new ApiFactory(Configuration["ConnectionStrings:BudgetTracker"]!, settings: new()
+        {
+            ["RateLimit:AuthPer10Seconds"] = "2",
+            ["RateLimit:GeneralPerMinute"] = "1000",
+        });
+        var client = factory.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+
+        for (var i = 0; i < 3; i++)
+            statuses.Add((await client.PostAsJsonAsync("/api/Auth/SignIn", new { email = "ninguem@example.test", password = "x" })).StatusCode);
+
+        Assert.That(statuses, Is.EqualTo(new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests }));
+    }
+
     private sealed record Tokens(string AccessToken, string RefreshToken);
 
     private static async Task<Tokens> SignInAsync(HttpClient client, string email)
