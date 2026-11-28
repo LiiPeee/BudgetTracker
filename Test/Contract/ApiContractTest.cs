@@ -159,6 +159,45 @@ public class ApiContractTest : DatabaseTest
         Assert.That(await CountAsync("transactions"), Is.EqualTo(1));
     }
 
+    // O app Android abre a partir de https://localhost e o iOS de capacitor://localhost.
+    [TestCase("https://localhost")]
+    [TestCase("capacitor://localhost")]
+    [TestCase("http://localhost:8081")]
+    public async Task AppAndWebOrigins_PassCors(string origin)
+    {
+        var response = await PreflightAsync(origin);
+
+        Assert.That(response.Headers.TryGetValues("Access-Control-Allow-Origin", out var allowed) ? allowed.Single() : null, Is.EqualTo(origin));
+    }
+
+    [Test]
+    public async Task UnknownOrigin_IsNotAllowed()
+    {
+        var response = await PreflightAsync("https://outro-site.example");
+
+        Assert.That(response.Headers.Contains("Access-Control-Allow-Origin"), Is.False);
+    }
+
+    // O app pergunta a versão mínima antes de entrar, sem estar logado.
+    [Test]
+    public async Task AppConfig_TellsTheMinimumAppVersion_WithoutSignIn()
+    {
+        var response = await _factory.CreateClient().GetAsync("/api/AppConfig");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var config = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(config.GetProperty("minimumAppVersion").GetString(), Is.EqualTo("1.0.0"));
+    }
+
+    private async Task<HttpResponseMessage> PreflightAsync(string origin)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/Auth/SignIn");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type,authorization");
+        return await _factory.CreateClient().SendAsync(request);
+    }
+
     [Test]
     public async Task AuthRoutes_AreRateLimited()
     {
