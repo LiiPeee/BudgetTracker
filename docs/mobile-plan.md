@@ -42,7 +42,7 @@ layout próprio, funções financeiras novas.
 |---|---|---|
 | API | .NET 9 em camadas (`Core`, `Application`, `Infrastructure`, `WebApi`), Dapper, PostgreSQL | Testes pelo HTTP |
 | Sessão | **Um** token de renovação por conta | Entrar no celular derruba a sessão da web, e vice-versa |
-| Banco | `db/migrations` (`0001` a `0003`), usadas por todos os testes de integração | Executor |
+| Banco | `db/migrations` (`0001` a `0003`) e executor `BudgetTracker.Migrations`, usados por todos os testes de integração | Registrar `0001`–`0003` em produção |
 | Serviços externos | Endereço do e-mail fixo no código; limites de requisição fixos | Ambos precisam ser configuráveis para os testes e2e |
 | Testes | NUnit e Vitest no CI | Nenhum teste e2e |
 | Tokens no front | `sessionStorage`, leitura síncrona (`lib/token-store.ts`) | Somem ao fechar o app; armazenamento seguro é assíncrono |
@@ -310,7 +310,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
   *Teste:* rodar duas vezes; ids e nomes iguais aos enums.
 - [x] **0.3** Todos os testes de integração usam as migrações; remover o esquema escrito no teste.
   *Aceite:* nenhum `CREATE TABLE` em `Test/`.
-- [ ] **0.4** Executor de migrações (DbUp), com registro do que já rodou e marcação de `0001` e `0002`
+- [x] **0.4** Executor de migrações (DbUp), com registro do que já rodou e marcação de `0001` e `0002`
   como aplicadas em produção. *Teste:* banco novo e banco existente chegam à mesma estrutura.
 - [ ] **0.5** Testes de arquitetura (API) e regra de importação (front).
   *Teste:* uma referência proibida proposital faz falhar.
