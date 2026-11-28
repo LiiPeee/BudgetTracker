@@ -36,6 +36,32 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
         }
     }
 
+    public async Task SendAccountDeletionCodeAsync(string email, string code)
+    {
+        var htmlBody = $@"
+        <!DOCTYPE html>
+        <html lang='pt-BR'>
+        <head><meta charset='UTF-8' /></head>
+        <body style='font-family: Arial, sans-serif; background-color:#f4f4f4; padding:40px;'>
+            <table width='600' style='background:#fff; border-radius:8px; margin:auto;'>
+                <tr>
+                    <td style='padding:32px;'>
+                        <h2 style='color:#111827;'>Excluir sua conta</h2>
+                        <p style='color:#6B7280; font-size:16px; line-height:1.6;'>
+                            Recebemos um pedido para excluir sua conta e todos os seus dados.
+                            Use o código abaixo para confirmar. Ele vale por 15 minutos.
+                        </p>
+                        <div style='font-size:28px; font-weight:bold; letter-spacing:4px; color:#DC2626; margin:24px 0;'>{code}</div>
+                        <p style='color:#6B7280; font-size:14px;'>Se não foi você, ignore este e-mail: nada será apagado.</p>
+                    </td>
+                </tr>
+            </table>
+        </body>
+        </html>";
+
+        await SendAsync(email, "Código para excluir sua conta", htmlBody);
+    }
+
     public async Task SendCodeToEmailAsync(string email, string id, string token)
     {
         var url = $"{configuration["FrontEndUrl"]}/verify-email/{id}";
