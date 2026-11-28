@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="dbup-postgresql" Version="6.1.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.9" />
   </ItemGroup>
 
   <!-- Os scripts de db/migrations vão dentro do executável, com o nome do arquivo. -->
