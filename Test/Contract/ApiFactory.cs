@@ -8,7 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Test.Contract;
 
 /// <summary>A API real, com configuração de teste e serviços de terceiros falsos.</summary>
-internal sealed class ApiFactory(string connectionString, string signingKey = ApiFactory.SigningKey) : WebApplicationFactory<Program>
+internal sealed class ApiFactory(string connectionString, string signingKey = ApiFactory.SigningKey, Dictionary<string, string>? settings = null)
+    : WebApplicationFactory<Program>
 {
     public const string SigningKey = "contract-test-signing-key-contract-test-signing-key-0123456789-abcdef";
     public const string Issuer = "contract-test";
@@ -34,7 +35,7 @@ internal sealed class ApiFactory(string connectionString, string signingKey = Ap
             ["BrApi:Url"] = "http://localhost:1/",
             ["Bacen:Url"] = "http://localhost:1",
             ["Brevo:ApiKey"] = "test",
-        })
+        }.Concat(settings ?? []))
             builder.UseSetting(key, value);
 
         builder.ConfigureTestServices(services =>
