@@ -29,6 +29,12 @@ dotnet run --project src/BudgetTracker.Migrations
 - `--list` só mostra o que está pendente.
 - Sem argumentos, aplica os pendentes.
 - Um banco que já tem tabelas, mas nenhum histórico, é recusado: a base recriaria tabelas existentes.
+- A conexão é lida como na API: `appsettings.json`, `appsettings.{ambiente}.json` e variáveis de ambiente.
+
+## No deploy
+
+O container roda as migrações antes de iniciar a API. Se uma falhar, ou for recusada, o container
+não sobe e o deploy anterior continua no ar. Numa emergência, `SKIP_MIGRATIONS=true` pula essa etapa.
 
 ## Produção: uma vez só
 
