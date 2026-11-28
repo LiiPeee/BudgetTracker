@@ -330,7 +330,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ### Fase 1 — API pronta para celular (G)
 
-- [ ] **1.1 Sessões por aparelho.** Tabela `Session` (conta, hash do token, aparelho, criação, expiração,
+- [x] **1.1 Sessões por aparelho.** Tabela `Session` (conta, hash do token, aparelho, criação, expiração,
   revogação, substituta); o token de acesso leva o id da sessão.
   *Testes primeiro:* duas sessões convivem; sair de uma não derruba a outra; reuso de token antigo
   revoga só aquela cadeia; redefinir senha revoga todas; sessão emitida antes da mudança renova uma vez.

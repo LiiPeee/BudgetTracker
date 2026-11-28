@@ -40,6 +40,7 @@ public static class InfrastructureDependencyWebApi
         .AddScoped<ISubCategoryRepository, SubCategoryRepository>()
         .AddScoped<IResetPasswordRepository, ResetPasswordRepository>()
         .AddScoped<IStockRepository, StockRepository>()
+        .AddScoped<ISessionRepository, SessionRepository>()
         .AddScoped<IUnitOfWork, UnitOfWork>()
         .AddScoped<IEmailService, EmailService>()
         .AddScoped<IStockMarketService, StockMarketService>()
