@@ -312,7 +312,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
   *Aceite:* nenhum `CREATE TABLE` em `Test/`.
 - [ ] **0.4** Executor de migrações (DbUp), com registro do que já rodou e marcação de `0001` e `0002`
   como aplicadas em produção. *Teste:* banco novo e banco existente chegam à mesma estrutura.
-- [ ] **0.5** Testes de arquitetura (API) e regra de importação (front).
+- [x] **0.5** Testes de arquitetura (API) e regra de importação (front).
   *Teste:* uma referência proibida proposital faz falhar.
 - [ ] **0.6** Cobertura no CI, com a linha de base registrada.
 - [ ] **0.7** Testes de contrato HTTP das rotas atuais (autenticação e uma rota por controller).

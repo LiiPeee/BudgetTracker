@@ -1,4 +1,4 @@
-using BudgetTracker.Application.Dtos.Request;
+using BudgetTracker.Core.Domain.Models.Request.Contact;
 using BudgetTracker.Application.Service;
 using BudgetTracker.Core.Domain.Dtos.Request.Transaction;
 using BudgetTracker.Core.Domain.Enum;

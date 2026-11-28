@@ -1,7 +1,7 @@
 using BudgetTracker.Core.Domain.Enum;
 
 
-namespace BudgetTracker.Application
+namespace BudgetTracker.Core.Domain.Utils
 {
     public static class EnumHelper
     {
