@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.4.11605.240
@@ -14,6 +14,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetTracker.WebApi", "src\BudgetTracker.WebApi\BudgetTracker.WebApi.csproj", "{24F1E5C9-9A2A-4FAB-A900-517BD2A2C4A3}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Test", "Test\Test.csproj", "{FD915B28-71B1-4F45-AF92-EF23871244C1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetTracker.Migrations", "src\BudgetTracker.Migrations\BudgetTracker.Migrations.csproj", "{822994C2-08F7-4083-A761-BEE60474E665}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -85,6 +87,18 @@ Global
 		{FD915B28-71B1-4F45-AF92-EF23871244C1}.Release|x64.Build.0 = Release|Any CPU
 		{FD915B28-71B1-4F45-AF92-EF23871244C1}.Release|x86.ActiveCfg = Release|Any CPU
 		{FD915B28-71B1-4F45-AF92-EF23871244C1}.Release|x86.Build.0 = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|x64.Build.0 = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Debug|x86.Build.0 = Debug|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|Any CPU.Build.0 = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|x64.ActiveCfg = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|x64.Build.0 = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|x86.ActiveCfg = Release|Any CPU
+		{822994C2-08F7-4083-A761-BEE60474E665}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -95,11 +109,9 @@ Global
 		{71FCB850-4273-4204-BF9A-57D3E14B80DF} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{24F1E5C9-9A2A-4FAB-A900-517BD2A2C4A3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{FD915B28-71B1-4F45-AF92-EF23871244C1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{822994C2-08F7-4083-A761-BEE60474E665} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {447E5CDA-A49D-4BEA-89B8-630F45A3EBC4}
 	EndGlobalSection
 EndGlobal
-
-
-

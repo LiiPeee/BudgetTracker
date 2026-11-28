@@ -8,6 +8,7 @@ COPY src/BudgetTracker.WebApi/BudgetTracker.WebApi.csproj                 src/Bu
 COPY src/BudgetTracker.Application/BudgetTracker.Application.csproj       src/BudgetTracker.Application/
 COPY src/BudgetTracker.Core/BudgetTracker.Core.csproj                     src/BudgetTracker.Core/
 COPY src/BudgetTracker.Infrastructure/BudgetTracker.Infrastructure.csproj src/BudgetTracker.Infrastructure/
+COPY src/BudgetTracker.Migrations/BudgetTracker.Migrations.csproj   src/BudgetTracker.Migrations/
 COPY Test/Test.csproj                                                      Test/
 
 RUN dotnet restore

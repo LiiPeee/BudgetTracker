@@ -1,0 +1,148 @@
+using BudgetTracker.Migrations;
+using Dapper;
+using Npgsql;
+
+namespace Test.Integration;
+
+/// <summary>
+/// O executor de migrações leva um banco novo e o de produção (que recebeu os scripts à mão)
+/// à mesma estrutura, e se recusa a rodar a base sobre um banco que já tem tabelas.
+/// </summary>
+[TestFixture]
+public class MigrationRunnerTest
+{
+    private readonly List<string> _schemas = [];
+    private string _baseConnection = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        var baseConnection = Environment.GetEnvironmentVariable("BUDGETTRACKER_TEST_DB");
+        if (string.IsNullOrWhiteSpace(baseConnection))
+            Assert.Ignore("Defina BUDGETTRACKER_TEST_DB para rodar os testes de integração.");
+
+        _baseConnection = baseConnection;
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        foreach (var schema in _schemas)
+            await ExecuteAsync(schema, $"DROP SCHEMA IF EXISTS {schema} CASCADE;");
+        _schemas.Clear();
+    }
+
+    [Test]
+    public async Task NewDatabase_ReceivesEveryScript_AndASecondRunDoesNothing()
+    {
+        var schema = await CreateSchemaAsync();
+        var runner = Runner(schema);
+
+        var executed = runner.Upgrade();
+
+        Assert.That(executed, Is.EqualTo(runner.Scripts));
+        Assert.That(runner.Scripts, Is.EquivalentTo(MigrationFileNames()), "todo arquivo de db/migrations vai junto");
+        Assert.That(await ScalarAsync<long>(schema, "SELECT COUNT(1) FROM category"), Is.EqualTo(13));
+        Assert.That(runner.Upgrade(), Is.Empty);
+        Assert.That(runner.Pending(), Is.Empty);
+    }
+
+    [Test]
+    public async Task ExistingDatabaseWithoutHistory_IsRefused_AndLeftUntouched()
+    {
+        var schema = await CreateSchemaAsync();
+        await ApplyFilesByHandAsync(schema);
+        var before = await StructureAsync(schema);
+
+        var error = Assert.Throws<InvalidOperationException>(() => Runner(schema).Upgrade());
+
+        Assert.That(error!.Message, Does.Contain("--mark-applied"));
+        Assert.That(await StructureAsync(schema), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task ProductionMarkedAsApplied_MatchesANewDatabase()
+    {
+        var production = await CreateSchemaAsync();
+        await ApplyFilesByHandAsync(production);
+        var fresh = await CreateSchemaAsync();
+
+        var marked = Runner(production).MarkAsApplied("0003");
+        Runner(fresh).Upgrade();
+
+        Assert.That(marked, Is.EqualTo(Runner(production).Scripts.Take(3)));
+        Assert.That(Runner(production).Pending(), Is.Empty);
+        Assert.That(await StructureAsync(production), Is.EqualTo(await StructureAsync(fresh)));
+    }
+
+    [Test]
+    public async Task MarkAsApplied_RejectsAnUnknownScript()
+    {
+        var schema = await CreateSchemaAsync();
+
+        Assert.Throws<ArgumentException>(() => Runner(schema).MarkAsApplied("9999"));
+        Assert.That(await ScalarAsync<long>(schema,
+            $"SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = '{schema}'"), Is.Zero);
+    }
+
+    private MigrationRunner Runner(string schema) => new(ConnectionTo(schema), schema, TextWriter.Null);
+
+    private string ConnectionTo(string schema) =>
+        new NpgsqlConnectionStringBuilder(_baseConnection) { SearchPath = schema }.ConnectionString;
+
+    private async Task<string> CreateSchemaAsync()
+    {
+        var schema = $"mig_{Guid.NewGuid():N}";
+        _schemas.Add(schema);
+        await ExecuteAsync(schema, $"CREATE SCHEMA {schema};");
+        return schema;
+    }
+
+    // Como produção recebeu os scripts: rodados à mão, sem histórico.
+    private async Task ApplyFilesByHandAsync(string schema)
+    {
+        foreach (var file in MigrationFiles())
+            await ExecuteAsync(schema, await File.ReadAllTextAsync(file));
+    }
+
+    // Colunas, restrições e índices, sem a tabela de histórico das migrações.
+    private async Task<string> StructureAsync(string schema)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionTo(schema));
+        var rows = await connection.QueryAsync<string>("""
+            SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable || ' ' || COALESCE(column_default, '')
+            FROM information_schema.columns WHERE table_schema = @schema AND table_name <> 'schemaversions'
+            UNION ALL
+            SELECT conrelid::regclass::text || ' ' || conname || ' ' || pg_get_constraintdef(oid)
+            FROM pg_constraint WHERE connamespace = @schema::regnamespace AND conrelid::regclass::text <> 'schemaversions'
+            UNION ALL
+            SELECT indexname || ' ' || replace(indexdef, @schema || '.', '')
+            FROM pg_indexes WHERE schemaname = @schema AND tablename <> 'schemaversions'
+            ORDER BY 1
+            """, new { schema });
+        return string.Join('\n', rows).Replace(schema, "<schema>");
+    }
+
+    private async Task ExecuteAsync(string schema, string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionTo(schema));
+        await connection.ExecuteAsync(sql);
+    }
+
+    private async Task<T> ScalarAsync<T>(string schema, string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionTo(schema));
+        return (await connection.ExecuteScalarAsync<T>(sql))!;
+    }
+
+    private static IEnumerable<string> MigrationFileNames() => MigrationFiles().Select(Path.GetFileName)!;
+
+    private static IEnumerable<string> MigrationFiles()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "BudgetTracker.sln")))
+            directory = directory.Parent;
+
+        return Directory.GetFiles(Path.Combine(directory!.FullName, "db", "migrations"), "*.sql").Order();
+    }
+}
