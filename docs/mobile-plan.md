@@ -338,9 +338,9 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [ ] **1.2 Exclusão de conta**, confirmada por código enviado por e-mail (vale para contas Google).
   *Testes:* nada sobra da conta; a outra fica intacta; falha no meio não apaga nada; código errado ou
   vencido é recusado; pedidos repetidos são limitados.
-- [ ] **1.3** Origens do app no CORS, por configuração. *Teste de contrato:* origem do app aceita,
+- [x] **1.3** Origens do app no CORS, por configuração. *Teste de contrato:* origem do app aceita,
   desconhecida recusada.
-- [ ] **1.4** `GET /api/AppConfig` com a versão mínima. *Teste de contrato.*
+- [x] **1.4** `GET /api/AppConfig` com a versão mínima. *Teste de contrato.*
 - [ ] **1.5** Códigos de erro estáveis. *Teste:* cada erro de negócio tem código documentado.
 - [ ] **1.6** Limites de tamanho dos campos iguais aos do banco (CEP 20, telefone 30, nome 100 etc.).
   *Teste:* excesso devolve 400 com mensagem clara, não 500.
