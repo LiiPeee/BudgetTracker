@@ -22,6 +22,9 @@ public class LayerDependencyTest
 
     private static IEnumerable<string> LayerNames() => Layers;
 
+    // Tipos que o compilador e a medição de cobertura (coverlet) acrescentam aos assemblies.
+    private static readonly string[] GeneratedNamespaces = ["Microsoft.", "System.", "Coverlet."];
+
     [TestCaseSource(nameof(LayerNames))]
     public void ProjectReferencesPointInward(string layer)
     {
@@ -50,7 +53,7 @@ public class LayerDependencyTest
     public void TypesLiveInTheirLayersNamespace(string layer)
     {
         var misplaced = Load(layer).GetTypes()
-            .Where(type => type.Namespace is not null && !type.Namespace.StartsWith("Microsoft.") && !type.Namespace.StartsWith("System."))
+            .Where(type => type.Namespace is not null && !GeneratedNamespaces.Any(type.Namespace.StartsWith))
             .Where(type => type.Namespace != $"BudgetTracker.{layer}" && !type.Namespace!.StartsWith($"BudgetTracker.{layer}."))
             .Select(type => type.FullName);
 
