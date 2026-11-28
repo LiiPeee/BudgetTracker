@@ -5,11 +5,12 @@ using BudgetTracker.Migrations;
 //   dotnet run --project src/BudgetTracker.Migrations -- --list          só mostra os pendentes
 //   dotnet run --project src/BudgetTracker.Migrations -- --mark-applied 0003
 //
-// A conexão vem de ConnectionStrings__BudgetTracker, a mesma variável da API.
-var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__BudgetTracker");
-if (string.IsNullOrWhiteSpace(connectionString))
+// A conexão é lida como a API lê (appsettings e ConnectionStrings__BudgetTracker). No container,
+// roda antes da API: se uma migração falhar, a API nova não sobe.
+var connectionString = MigrationSettings.ConnectionString(Directory.GetCurrentDirectory(), MigrationSettings.ProcessEnvironment());
+if (connectionString is null)
 {
-    Console.Error.WriteLine("Set ConnectionStrings__BudgetTracker to the database connection string.");
+    Console.Error.WriteLine("No connection string: set ConnectionStrings__BudgetTracker (or ConnectionStrings:BudgetTracker in appsettings).");
     return 2;
 }
 

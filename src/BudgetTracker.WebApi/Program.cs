@@ -171,7 +171,12 @@ builder.Services.AddCors(options =>
         var backendUrl = builder.Configuration["BackEndUrl"] ?? string.Empty;
         var frontendUrl = builder.Configuration["FrontEndUrl"] ?? string.Empty;
 
+        // Origens das telas do app: Android (https://localhost) e iOS (capacitor://localhost).
+        var appOrigins = builder.Configuration.GetSection("AppOrigins").Get<string[]>()
+            ?? ["https://localhost", "capacitor://localhost"];
+
         var allowedOrigins = new[] { backendUrl, frontendUrl }
+            .Concat(appOrigins)
             .Where(o => !string.IsNullOrWhiteSpace(o))
             .ToArray();
 
