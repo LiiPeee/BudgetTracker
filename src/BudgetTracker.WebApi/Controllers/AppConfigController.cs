@@ -12,9 +12,10 @@ namespace BudgetTracker.WebApi.Controllers;
 [AllowAnonymous]
 public class AppConfigController(IConfiguration configuration) : ControllerBase
 {
-    public sealed record AppConfigResponse(string MinimumAppVersion);
+    /// <summary>Commit: o código no ar (o Render informa em RENDER_GIT_COMMIT). Vazio fora dele.</summary>
+    public sealed record AppConfigResponse(string MinimumAppVersion, string Commit);
 
     [HttpGet]
     public ActionResult<AppConfigResponse> Get() =>
-        Ok(new AppConfigResponse(configuration["App:MinimumVersion"] ?? "1.0.0"));
+        Ok(new AppConfigResponse(configuration["App:MinimumVersion"] ?? "1.0.0", configuration["RENDER_GIT_COMMIT"] ?? ""));
 }
