@@ -78,6 +78,63 @@ public class MigrationRunnerTest
         Assert.That(await StructureAsync(production), Is.EqualTo(await StructureAsync(fresh)));
     }
 
+    // No deploy não há terminal: a variável MIGRATIONS_BASELINE faz o registro, uma única vez.
+    [Test]
+    public async Task ExistingDatabaseWithoutHistory_WithABaseline_RecordsItAndRunsOnlyTheRest()
+    {
+        var production = await CreateSchemaAsync();
+        await ApplyFilesByHandAsync(production, MigrationFiles().Take(3));
+        await ExecuteAsync(production, "INSERT INTO account(firstname, lastname, email, password) VALUES ('a', 'a', 'a@x.test', 'x')");
+        var fresh = await CreateSchemaAsync();
+        var runner = Runner(production);
+
+        var executed = runner.Upgrade(baseline: "0003");
+
+        Assert.That(executed, Is.EqualTo(runner.Scripts.Skip(3)));
+        Assert.That(runner.Pending(), Is.Empty);
+        Assert.That(await ScalarAsync<long>(production, "SELECT COUNT(1) FROM account"), Is.EqualTo(1), "os dados ficam");
+        Runner(fresh).Upgrade();
+        Assert.That(await StructureAsync(production), Is.EqualTo(await StructureAsync(fresh)));
+        // A variável pode continuar no ambiente: com histórico, ela não faz nada.
+        Assert.That(runner.Upgrade(baseline: "0003"), Is.Empty);
+    }
+
+    [Test]
+    public async Task NewDatabase_IgnoresTheBaseline_AndReceivesEveryScript()
+    {
+        var schema = await CreateSchemaAsync();
+        var runner = Runner(schema);
+
+        Assert.That(runner.Upgrade(baseline: "0003"), Is.EqualTo(runner.Scripts));
+    }
+
+    [Test]
+    public async Task Baseline_IsRefused_WhenATableOfTheBaseIsMissing()
+    {
+        var schema = await CreateSchemaAsync();
+        await ApplyFilesByHandAsync(schema, MigrationFiles().Take(3));
+        await ExecuteAsync(schema, "DROP TABLE stock");
+        var before = await StructureAsync(schema);
+
+        var error = Assert.Throws<InvalidOperationException>(() => Runner(schema).Upgrade(baseline: "0003"));
+
+        Assert.That(error!.Message, Does.Contain("stock"));
+        Assert.That(await StructureAsync(schema), Is.EqualTo(before));
+        Assert.That(await ScalarAsync<long>(schema,
+            $"SELECT COUNT(1) FROM information_schema.tables WHERE table_schema = '{schema}' AND table_name = 'schemaversions'"), Is.Zero);
+    }
+
+    [Test]
+    public async Task Refusal_TellsHowToFixItInADeploy()
+    {
+        var schema = await CreateSchemaAsync();
+        await ApplyFilesByHandAsync(schema, MigrationFiles().Take(3));
+
+        var error = Assert.Throws<InvalidOperationException>(() => Runner(schema).Upgrade(baseline: "  "));
+
+        Assert.That(error!.Message, Does.Contain("MIGRATIONS_BASELINE"));
+    }
+
     [Test]
     public async Task MarkAsApplied_RejectsAnUnknownScript()
     {
