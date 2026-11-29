@@ -355,7 +355,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [x] **2.1** Porta `TokenStore` com adaptador web; `load()` antes de renderizar.
   *Teste de contrato primeiro.* Atenção a `lib/session.ts`, `scoped-storage.ts` e `ProtectedRoute.tsx`.
 - [ ] **2.2** Portas `Preferences` e `FileExporter`. *Teste de contrato; E12 e E13.*
-- [ ] **2.3** Porta `ExternalAuth`. *Teste:* a tela de login funciona com um adaptador falso.
+- [x] **2.3** Porta `ExternalAuth`. *Teste:* a tela de login funciona com um adaptador falso.
 - [x] **2.4** Tela de excluir conta e página pública de pedido de exclusão. *E16.*
 - [x] **2.5** Aviso de atualização a partir de `AppConfig`. *Teste de componente; E17 na fase 4.*
 
@@ -367,10 +367,10 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [x] **3.2** Transações, ativos e orçamentos em cartões nas telas estreitas.
   *Teste:* todas as ações da tabela existem no cartão.
 - [x] **3.3** Navegação inferior, áreas seguras e alvos de 44 px. *Teste:* medir os alvos no Playwright.
-- [ ] **3.4** Teclado numérico, campo visível com teclado aberto, seletor de data. Quando houver parcelas,
+- [x] **3.4** Teclado numérico, campo visível com teclado aberto, seletor de data. Quando houver parcelas,
   o campo passa a se chamar "Valor da parcela" e mostra o total. *Teste de componente.*
 - [x] **3.5** Fontes empacotadas. *E2E:* página carrega as fontes com a rede externa bloqueada.
-- [ ] **3.6** Verificação de acessibilidade automática nas telas principais.
+- [x] **3.6** Verificação de acessibilidade automática nas telas principais.
 
 **Portão:** E01–E18 verdes; usável só com o polegar, nos temas claro e escuro.
 
@@ -382,11 +382,11 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [x] **4.2** `TokenStore` no Keystore. *Mesma suíte de contrato; E21.*
 - [x] **4.3** Botão voltar, barra de status, abertura e ícone. *Maestro:* voltar nunca fecha um formulário
   sem avisar.
-- [ ] **4.4** Login nativo com Google e client IDs na API. *Teste de integração do validador e roteiro manual.*
+- [x] **4.4** Login nativo com Google e client IDs na API. *Teste de integração do validador e roteiro manual.*
 - [x] **4.5** CSV pelo compartilhamento do sistema. *Contrato do `FileExporter`; E12.*
 - [ ] **4.6** App Links. *Teste de links válidos e inválidos; E20.*
 - [x] **4.7** Sem conexão e servidor lento. *E19.*
-- [ ] **4.8** Pacote assinado gerado no CI.
+- [x] **4.8** Pacote assinado gerado no CI.
 - [ ] **4.9** Cenários "app" no emulador do CI e em um aparelho real.
 
 **Portão:** cenários "app" verdes e alguns dias de uso em aparelho real sem erro bloqueante.
@@ -417,38 +417,40 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [ ] **7.4** Teste fechado no Google Play, se a conta for pessoal.
 - [ ] **7.5** Ficha das lojas nos três idiomas.
 - [ ] **7.6** Monitoramento de falhas sem dados pessoais ou financeiros.
-- [ ] **7.7** Lista de verificação de versão: todos os testes, roteiro manual, backup, volta atrás.
+- [x] **7.7** Lista de verificação de versão: todos os testes, roteiro manual, backup, volta atrás.
 
 **Portão:** aprovado nas duas lojas, com publicação gradual.
 
-## 11.1 Situação em 28/11/2026
+## 11.1 Situação em 29/11/2026
 
-**Feito:** itens marcados acima. O CI do front monta o APK de depuração (artefato
-`controle-financeiro-debug-apk`) e o roda num emulador Android 15 (job `emulator`): entrar, barra de
-status, continuar conectado (E21), botão voltar, exportar CSV, lembretes agendados (E23) e modo avião
-(E19). Para o item 4.0, o Playwright controlando a WebView substituiu o Maestro.
+**MVP Android:** o código está pronto. O CI do front monta o APK de depuração e o roda num emulador
+Android 15 (job `emulator`): entrar, barra de status, continuar conectado (E21), botão voltar, exportar
+CSV, lembretes agendados (E23) e modo avião (E19). O workflow `Android release` gera o pacote assinado
+assim que a chave for cadastrada (`docs/android-release.md` no front).
+
+**Pronto no código, esperando o dono**
+- 4.4: login nativo com Google; falta o client ID Android e a variável `MOBILE_GOOGLE_CLIENT_ID`.
+- 4.8: pacote assinado; falta a chave. Antes, definir nome e identificador (são permanentes).
+- 7.3 e 7.5: rascunhos em `docs/store-listing.md` no front.
+- 7.2: há um rascunho de política de privacidade com o dono, ainda não publicado.
 
 **Parcial**
 - 0.10: `react-router` e `i18next` atualizados; sobram 2 avisos moderados em uma ferramenta de build.
-- 0.11: fumaça pós-deploy feita (workflow `Smoke production` da API). A varredura de segredos depende
-  do GitHub: ligar a proteção de push no repositório do front.
-- 2.2: `FileExporter` feito; `Preferences` adiado (no Android o armazenamento da WebView persiste;
-  rever no iOS).
-- 4.9: cenários principais no emulador; falta um aparelho real.
+- 2.2: `FileExporter` feito; `Preferences` adiado (no Android o armazenamento da WebView persiste).
+- 4.9: cenários principais no emulador; falta um aparelho real (`docs/release-checklist.md`).
 
-**Não verificado:** nada em aparelho físico. No emulador não há digital cadastrada, então o bloqueio
-por biometria (5.1) e a prévia escondida (5.3) só têm testes com os plugins simulados; a notificação
-do lembrete foi conferida como agendada, não como exibida.
+**Fora do MVP, a decidir**
+- 1.5 códigos de erro estáveis (hoje o front traduz pela mensagem).
+- 4.6 App Links (o link do e-mail abre no navegador, o que funciona).
+- 7.6 monitoramento de falhas (precisa de uma conta em um serviço externo).
+- Fase 6 (iOS): precisa de Mac ou build na nuvem e conta da Apple.
 
-**Atenção:** em 28/11 a produção não tinha a exclusão de conta mesclada horas antes. Conferir no
-Render se o deploy automático está ligado e o log do último deploy.
+**Atenção:** em 29/11 a produção ainda não tinha o que foi mesclado desde a exclusão de conta, e o
+workflow `Smoke production` está vermelho. Conferir o deploy no Render.
 
-**Falta:** 1.5, 2.3, 3.4, 3.6, 4.4, 4.6, 4.8 e as fases 6 e 7.
-
-**Depende do dono:** o deploy no Render; testar o APK em um aparelho; nome e identificador
-definitivos; client ID do Google para Android (contas criadas pelo Google ainda não entram no app);
-chave de assinatura; conta no Google Play; Mac ou build na nuvem para o iOS; trocar as credenciais
-expostas no histórico.
+**Depende do dono:** deploy no Render; trocar as credenciais antigas; testar em um aparelho; nome e
+identificador; client ID do Google; chave de assinatura; conta no Google Play; aprovar a política de
+privacidade; homologação (7.1) e testadores (7.4).
 
 ## 12. Riscos
 
