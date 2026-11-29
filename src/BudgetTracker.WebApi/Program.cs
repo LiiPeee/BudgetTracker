@@ -124,6 +124,7 @@ builder.Services.AddMemoryCache();
 
 builder.Services.Configure<IpRateLimitPolicies>(builder.Configuration.GetSection("IpRateLimitPolicies"));
 builder.Services.AddInMemoryRateLimiting();
+builder.Services.AddClientRateLimiting(builder.Configuration);
 builder.Services.Configure<EncryptionOptions>(builder.Configuration);
 builder.Services.AddSingleton<IRateLimitConfiguration, RateLimitConfiguration>();
 builder.Services.Configure<IpRateLimitOptions>(options =>
@@ -138,7 +139,14 @@ builder.Services.Configure<IpRateLimitOptions>(options =>
     // Configuráveis para o ambiente e2e, que cria muitas contas seguidas; sem configuração valem os padrões.
     options.GeneralRules =
     [
-        new RateLimitRule { Endpoint = "*", Period = "1m", Limit = builder.Configuration.GetValue("RateLimit:GeneralPerMinute", 100) },
+        // Teto por IP, folgado porque vários usuários podem dividir um; a cota de cada um está
+        // em ClientRateLimiting.
+        new RateLimitRule
+        {
+            Endpoint = "*", Period = "1m",
+            Limit = builder.Configuration.GetValue("RateLimit:IpPerMinute",
+                builder.Configuration.GetValue("RateLimit:GeneralPerMinute", 100) * 6)
+        },
         // Limite rígido contra força bruta nas rotas de autenticação.
         new RateLimitRule { Endpoint = "*:/api/auth/*", Period = "10s", Limit = builder.Configuration.GetValue("RateLimit:AuthPer10Seconds", 5) }
     ];
@@ -234,6 +242,7 @@ else
 
 app.UseIpRateLimiting();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
