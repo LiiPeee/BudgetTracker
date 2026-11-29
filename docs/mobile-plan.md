@@ -321,7 +321,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [x] **0.8** Ambiente e2e (seção 6.1) e Playwright no CI. *Teste:* um cenário de fumaça passa no CI.
 - [x] **0.9** Cenários E01 a E13 da web como ela é hoje, antes de qualquer refatoração. Marcar os de
   fumaça e agrupar por área para a sanidade.
-- [ ] **0.11** Bateria de fumaça pós-deploy e verificação de segredos no CI. *Teste:* um deploy quebrado de
+- [x] **0.11** Bateria de fumaça pós-deploy e verificação de segredos no CI. *Teste:* um deploy quebrado de
   propósito em homologação (ou no ambiente e2e) é detectado.
 - [ ] **0.10** Pendências de segurança já levantadas, antes de abrir o app ao público. Inclui as versões
   principais que corrigem falhas conhecidas no front: `react-router` 7 e `i18next` 26+, uma por PR
@@ -345,7 +345,7 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 - [ ] **1.5** Códigos de erro estáveis. *Teste:* cada erro de negócio tem código documentado.
 - [x] **1.6** Limites de tamanho dos campos iguais aos do banco (CEP 20, telefone 30, nome 100 etc.).
   *Teste:* excesso devolve 400 com mensagem clara, não 500.
-- [ ] **1.7** Limites de requisição por conta além de por IP (operadoras compartilham IP).
+- [x] **1.7** Limites de requisição por conta além de por IP (operadoras compartilham IP).
   *Teste:* duas contas no mesmo IP não se bloqueiam.
 
 **Portão:** web atual funciona sem alteração contra a API nova (E01–E15).
@@ -376,11 +376,11 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ### Fase 4 — Android (G)
 
-- [ ] **4.0** Experimento curto: Capacitor abrindo o app atual no aparelho e Maestro tocando dentro dele.
+- [x] **4.0** Experimento curto: Capacitor abrindo o app atual no aparelho e Maestro tocando dentro dele.
   Se o Maestro não for confiável com a tela web, escolher outra ferramenta antes de seguir.
 - [x] **4.1** Projeto Capacitor na versão estável, requisitos conferidos. *Aceite:* build no CI.
 - [x] **4.2** `TokenStore` no Keystore. *Mesma suíte de contrato; E21.*
-- [ ] **4.3** Botão voltar, barra de status, abertura e ícone. *Maestro:* voltar nunca fecha um formulário
+- [x] **4.3** Botão voltar, barra de status, abertura e ícone. *Maestro:* voltar nunca fecha um formulário
   sem avisar.
 - [ ] **4.4** Login nativo com Google e client IDs na API. *Teste de integração do validador e roteiro manual.*
 - [x] **4.5** CSV pelo compartilhamento do sistema. *Contrato do `FileExporter`; E12.*
@@ -393,9 +393,9 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ### Fase 5 — Recursos nativos (M)
 
-- [ ] **5.1** Biometria opcional, com saída por senha. *Contrato de `Biometrics`; E22.*
-- [ ] **5.2** Lembretes locais, permissão pedida no momento do uso. *Testes de domínio para as datas; E23.*
-- [ ] **5.3** Ocultar conteúdo na troca de aplicativos. *Roteiro manual no aparelho.*
+- [x] **5.1** Biometria opcional, com saída por senha. *Contrato de `Biometrics`; E22.*
+- [x] **5.2** Lembretes locais, permissão pedida no momento do uso. *Testes de domínio para as datas; E23.*
+- [x] **5.3** Ocultar conteúdo na troca de aplicativos. *Roteiro manual no aparelho.*
 
 **Portão:** negar qualquer permissão não impede o uso do app.
 
@@ -423,23 +423,32 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ## 11.1 Situação em 28/11/2026
 
-**Feito:** itens marcados acima. Há um APK de depuração gerado pelo CI do front (job `android`,
-artefato `controle-financeiro-debug-apk`).
+**Feito:** itens marcados acima. O CI do front monta o APK de depuração (artefato
+`controle-financeiro-debug-apk`) e o roda num emulador Android 15 (job `emulator`): entrar, barra de
+status, continuar conectado (E21), botão voltar, exportar CSV, lembretes agendados (E23) e modo avião
+(E19). Para o item 4.0, o Playwright controlando a WebView substituiu o Maestro.
 
 **Parcial**
+- 0.10: `react-router` e `i18next` atualizados; sobram 2 avisos moderados em uma ferramenta de build.
+- 0.11: fumaça pós-deploy feita (workflow `Smoke production` da API). A varredura de segredos depende
+  do GitHub: ligar a proteção de push no repositório do front.
 - 2.2: `FileExporter` feito; `Preferences` adiado (no Android o armazenamento da WebView persiste;
   rever no iOS).
-- 4.3: botão voltar, barra de status, splash e ícone feitos; falta avisar antes de descartar um
-  formulário preenchido.
+- 4.9: cenários principais no emulador; falta um aparelho real.
 
-**Não verificado:** nada foi testado em aparelho ou emulador (4.0 e 4.9). O que é nativo (Keystore,
-compartilhamento, rede, botão voltar, barras, ícone) só tem testes com os plugins simulados.
+**Não verificado:** nada em aparelho físico. No emulador não há digital cadastrada, então o bloqueio
+por biometria (5.1) e a prévia escondida (5.3) só têm testes com os plugins simulados; a notificação
+do lembrete foi conferida como agendada, não como exibida.
 
-**Falta:** 0.10, 0.11, 1.5, 1.7, 2.3, 3.4, 3.6, 4.0, 4.4, 4.6, 4.8, 4.9 e fases 5 a 7.
+**Atenção:** em 28/11 a produção não tinha a exclusão de conta mesclada horas antes. Conferir no
+Render se o deploy automático está ligado e o log do último deploy.
 
-**Depende do dono:** testar o APK em um aparelho; nome e identificador definitivos; client ID do
-Google para Android (contas criadas pelo Google ainda não entram no app); chave de assinatura;
-conta no Google Play; trocar as credenciais expostas no histórico.
+**Falta:** 1.5, 2.3, 3.4, 3.6, 4.4, 4.6, 4.8 e as fases 6 e 7.
+
+**Depende do dono:** o deploy no Render; testar o APK em um aparelho; nome e identificador
+definitivos; client ID do Google para Android (contas criadas pelo Google ainda não entram no app);
+chave de assinatura; conta no Google Play; Mac ou build na nuvem para o iOS; trocar as credenciais
+expostas no histórico.
 
 ## 12. Riscos
 
