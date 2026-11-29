@@ -83,3 +83,14 @@ appsettings.json
 # Migrações versionadas (só estrutura; dumps continuam ignorados)
 !db/migrations/*.sql
 coverage/
+
+# Arquivos só deste computador: rascunhos, anotações, chaves e cópias do banco.
+_local/
+*.local.md
+appsettings.*.json
+!appsettings.example.json
+*.jks
+*.keystore
+*.pem
+*.pfx
+*.dump
