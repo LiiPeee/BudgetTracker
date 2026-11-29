@@ -46,6 +46,11 @@ dotnet run --project src/BudgetTracker.Migrations -- --mark-applied 0003
 
 Depois disso, `--list` deve responder `No pending migrations.`
 
+**Pelo deploy, sem terminal:** crie no Render a variável `MIGRATIONS_BASELINE` com o valor `0003`. No
+primeiro deploy, `0001` a `0003` são registrados sem rodar e só os scripts novos executam. Antes de
+registrar, o executor confere que todas as tabelas da base existem. Com o histórico criado, a
+variável não faz mais nada e pode ser removida.
+
 ## Regras
 
 - Toda mudança de estrutura entra como um novo script numerado; scripts já aplicados nunca são editados.

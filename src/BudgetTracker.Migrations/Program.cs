@@ -5,6 +5,9 @@ using BudgetTracker.Migrations;
 //   dotnet run --project src/BudgetTracker.Migrations -- --list          só mostra os pendentes
 //   dotnet run --project src/BudgetTracker.Migrations -- --mark-applied 0003
 //
+// MIGRATIONS_BASELINE=<número>: registra como aplicados os scripts até esse número, num banco que
+// já tem tabelas e nenhum histórico (produção, no primeiro deploy).
+//
 // A conexão é lida como a API lê (appsettings e ConnectionStrings__BudgetTracker). No container,
 // roda antes da API: se uma migração falhar, a API nova não sobe.
 var connectionString = MigrationSettings.ConnectionString(Directory.GetCurrentDirectory(), MigrationSettings.ProcessEnvironment());
@@ -31,7 +34,8 @@ try
             return 0;
 
         case []:
-            var executed = runner.Upgrade();
+            // Só no primeiro deploy de um banco que recebeu os scripts à mão; depois não faz nada.
+            var executed = runner.Upgrade(Environment.GetEnvironmentVariable("MIGRATIONS_BASELINE"));
             Console.WriteLine(executed.Count == 0 ? "Database is up to date." : $"Applied {executed.Count} migration(s).");
             return 0;
 
