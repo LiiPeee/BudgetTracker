@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using DbUp;
 using DbUp.Engine;
 using Npgsql;
@@ -23,10 +24,15 @@ public sealed class MigrationRunner(string connectionString, string schema = "pu
 
     public IReadOnlyList<string> Pending() => Engine().GetScriptsToExecute().Select(script => script.Name).ToList();
 
-    /// <summary>Roda os scripts pendentes e devolve os nomes, na ordem.</summary>
-    public IReadOnlyList<string> Upgrade()
+    /// <summary>
+    /// Roda os scripts pendentes e devolve os nomes, na ordem. Um banco que já tem tabelas e nenhum
+    /// histórico é recusado, a não ser que <paramref name="baseline"/> diga até qual script ele já
+    /// recebeu: esses são registrados sem rodar, e só os seguintes executam.
+    /// </summary>
+    public IReadOnlyList<string> Upgrade(string? baseline = null)
     {
-        RefuseExistingDatabaseWithoutHistory();
+        if (HasTablesWithoutHistory())
+            RecordBaseline(baseline);
 
         var result = Engine().PerformUpgrade();
         if (!result.Successful)
@@ -59,27 +65,52 @@ public sealed class MigrationRunner(string connectionString, string schema = "pu
         .Build();
 
     // 0001 recria tabelas que já existem: rodar a base sobre produção falharia no meio.
-    private void RefuseExistingDatabaseWithoutHistory()
+    private bool HasTablesWithoutHistory()
+    {
+        var tables = ExistingTables();
+        return tables.Contains("account") && !tables.Contains(JournalTable);
+    }
+
+    private void RecordBaseline(string? baseline)
+    {
+        if (string.IsNullOrWhiteSpace(baseline))
+            throw new InvalidOperationException(
+                "The database already has tables but no migration history. If it already has every script " +
+                "that was run by hand, record them first with --mark-applied <number of the last one>, or set " +
+                "MIGRATIONS_BASELINE=<number of the last one> in the deploy environment.");
+
+        // Registrar a base sobre um banco incompleto esconderia o que falta nele.
+        var missing = BaseTables().Except(ExistingTables()).ToList();
+        if (missing.Count > 0)
+            throw new InvalidOperationException(
+                $"The database cannot be recorded as already migrated: missing table(s) {string.Join(", ", missing)}.");
+
+        foreach (var script in MarkAsApplied(baseline.Trim()))
+            _log.WriteLine($"Recorded without running: {script}");
+    }
+
+    private HashSet<string> ExistingTables()
     {
         using var connection = new NpgsqlConnection(connectionString);
         connection.Open();
 
-        using var command = new NpgsqlCommand("""
-            SELECT
-              EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = @schema AND table_name = @journal),
-              EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = @schema AND table_name = 'account')
-            """, connection);
+        using var command = new NpgsqlCommand(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = @schema", connection);
         command.Parameters.AddWithValue("schema", schema);
-        command.Parameters.AddWithValue("journal", JournalTable);
 
         using var reader = command.ExecuteReader();
-        reader.Read();
-        var hasHistory = reader.GetBoolean(0);
-        var hasTables = reader.GetBoolean(1);
+        var tables = new HashSet<string>(StringComparer.Ordinal);
+        while (reader.Read()) tables.Add(reader.GetString(0));
+        return tables;
+    }
 
-        if (hasTables && !hasHistory)
-            throw new InvalidOperationException(
-                "The database already has tables but no migration history. If it already has every script " +
-                "that was run by hand, record them first with --mark-applied <number of the last one>.");
+    // As tabelas que o primeiro script cria: é o que um banco "já migrado" precisa ter.
+    private IEnumerable<string> BaseTables()
+    {
+        using var stream = typeof(MigrationRunner).Assembly.GetManifestResourceStream(Scripts[0])!;
+        using var reader = new StreamReader(stream);
+        return Regex.Matches(reader.ReadToEnd(), @"CREATE TABLE (?:IF NOT EXISTS )?(\w+)", RegexOptions.IgnoreCase)
+            .Select(match => match.Groups[1].Value.ToLowerInvariant())
+            .ToList();
     }
 }
