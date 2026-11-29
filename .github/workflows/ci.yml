@@ -40,3 +40,5 @@ jobs:
           BUDGETTRACKER_TEST_DB: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres
       - name: Coverage
         run: python .github/scripts/coverage.py "$(find coverage -name coverage.cobertura.xml | head -n 1)" "$COVERAGE_MIN"
+      - name: Known vulnerable packages
+        run: bash .github/scripts/vulnerable-packages.sh BudgetTracker.sln
