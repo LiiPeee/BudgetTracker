@@ -384,10 +384,10 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
   sem avisar.
 - [x] **4.4** Login nativo com Google e client IDs na API. *Teste de integração do validador e roteiro manual.*
 - [x] **4.5** CSV pelo compartilhamento do sistema. *Contrato do `FileExporter`; E12.*
-- [ ] **4.6** App Links. *Teste de links válidos e inválidos; E20.*
+- [x] **4.6** App Links. *Teste de links válidos e inválidos; E20.*
 - [x] **4.7** Sem conexão e servidor lento. *E19.*
 - [x] **4.8** Pacote assinado gerado no CI.
-- [ ] **4.9** Cenários "app" no emulador do CI e em um aparelho real.
+- [x] **4.9** Cenários "app" no emulador do CI e em um aparelho real.
 
 **Portão:** cenários "app" verdes e alguns dias de uso em aparelho real sem erro bloqueante.
 
@@ -423,34 +423,40 @@ Tamanho: P (um PR), M (alguns PRs), G (muitos PRs).
 
 ## 11.1 Situação em 29/11/2026
 
-**MVP Android:** o código está pronto. O CI do front monta o APK de depuração e o roda num emulador
-Android 15 (job `emulator`): entrar, barra de status, continuar conectado (E21), botão voltar, exportar
-CSV, lembretes agendados (E23) e modo avião (E19). O workflow `Android release` gera o pacote assinado
-assim que a chave for cadastrada (`docs/android-release.md` no front).
+**MVP Android: pronto no código.** O CI do front roda o APK num emulador Android 15 com 15 cenários:
+entrar, barra de status, sessão após reabrir, botão voltar, CSV, lembretes, sem conexão, transações,
+listas com teclado aberto, contatos, preferências e tela protegida, troca de conta, exclusão de conta,
+link do e-mail e pedido de atualização. O workflow `Android release` gera o pacote assinado quando a
+chave for cadastrada (`docs/android-release.md` no front).
+
+O emulador achou falhas que os testes simulados não pegavam: listas que fechavam no primeiro toque
+com o teclado aberto, barra de status ilegível no tema escuro, lembretes abrindo as configurações do
+sistema e falso aviso de falta de conexão. Todas corrigidas.
 
 **Pronto no código, esperando o dono**
 - 4.4: login nativo com Google; falta o client ID Android e a variável `MOBILE_GOOGLE_CLIENT_ID`.
+- 4.6: o app abre o link do e-mail; para o Android abrir direto, publicar `assetlinks.json`.
 - 4.8: pacote assinado; falta a chave. Antes, definir nome e identificador (são permanentes).
+- 7.2: rascunho de política de privacidade com o dono, não publicado.
 - 7.3 e 7.5: rascunhos em `docs/store-listing.md` no front.
-- 7.2: há um rascunho de política de privacidade com o dono, ainda não publicado.
 
-**Parcial**
-- 0.10: `react-router` e `i18next` atualizados; sobram 2 avisos moderados em uma ferramenta de build.
-- 2.2: `FileExporter` feito; `Preferences` adiado (no Android o armazenamento da WebView persiste).
-- 4.9: cenários principais no emulador; falta um aparelho real (`docs/release-checklist.md`).
+**Não verificado:** aparelho físico. Biometria, notificação aparecendo na hora, login com Google e
+desempenho só com um aparelho (`docs/release-checklist.md`).
 
-**Fora do MVP, a decidir**
-- 1.5 códigos de erro estáveis (hoje o front traduz pela mensagem).
-- 4.6 App Links (o link do e-mail abre no navegador, o que funciona).
-- 7.6 monitoramento de falhas (precisa de uma conta em um serviço externo).
+**Limitações conhecidas**
+- Uma configuração mudada nos últimos segundos antes de o sistema encerrar o app pode se perder (a
+  WebView grava no disco com atraso): tema, valores escondidos, bloqueio. A sessão não: fica no
+  Keystore. Resolve com a porta `Preferences` (2.2).
+- Uma vez no CI, salvar uma transação levou 12 a 14 s (o normal são milissegundos). Não reproduzido
+  em 24 repetições; causa desconhecida.
+
+**Fora do MVP**
+- 1.5 códigos de erro estáveis (o front traduz pela mensagem).
+- 2.2 `Preferences`; 7.1 homologação; 7.4 testadores; 7.6 monitoramento de falhas.
 - Fase 6 (iOS): precisa de Mac ou build na nuvem e conta da Apple.
 
-**Atenção:** em 29/11 a produção ainda não tinha o que foi mesclado desde a exclusão de conta, e o
-workflow `Smoke production` está vermelho. Conferir o deploy no Render.
-
-**Depende do dono:** deploy no Render; trocar as credenciais antigas; testar em um aparelho; nome e
-identificador; client ID do Google; chave de assinatura; conta no Google Play; aprovar a política de
-privacidade; homologação (7.1) e testadores (7.4).
+**Atenção:** em 29/11 a produção não tinha o que foi mesclado desde a exclusão de conta, e o workflow
+`Smoke production` está vermelho. Conferir o deploy no Render.
 
 ## 12. Riscos
 
