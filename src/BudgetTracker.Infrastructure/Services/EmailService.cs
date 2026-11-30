@@ -17,7 +17,7 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
         {
             sender = new
             {
-                name = configuration["EmailSender:SenderName"] ?? "Expense Tracker",
+                name = configuration["EmailSender:SenderName"] ?? "Grana em Dia",
                 email = configuration["EmailSender:From"]
             },
             to = new[] { new { email = toEmail } },
@@ -72,8 +72,8 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
             <body style='font-family: Arial, sans-serif; background-color:#f4f4f4; padding: 40px;'>
                 <table width='600' style='background:#fff; border-radius:8px; padding:32px; margin:auto;'>
                     <tr>
-                        <td style='background:#4F46E5; padding:24px; text-align:center;'>
-                            <h1 style='color:#fff; margin:0;'>Controle Financeiro</h1>
+                        <td style='background:#085041; padding:24px; text-align:center;'>
+                            <h1 style='color:#fff; margin:0;'>Grana em Dia</h1>
                         </td>
                     </tr>
                     <tr>
@@ -84,13 +84,13 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
                             </p>
 
                             <p style='color:#111827; font-size:14px; text-align:center; margin:32px 0 8px 0;'>Seu código de verificação:</p>
-                            <div style='text-align:center; font-size:32px; font-weight:bold; letter-spacing:8px; color:#4F46E5; background:#EEF2FF; border-radius:8px; padding:16px; margin:0 auto 8px auto; max-width:280px;'>
+                            <div style='text-align:center; font-size:32px; font-weight:bold; letter-spacing:8px; color:#085041; background:#E1F5EE; border-radius:8px; padding:16px; margin:0 auto 8px auto; max-width:280px;'>
                                 {token}
                             </div>
 
                             <div style='text-align:center; margin:32px 0;'>
                                 <a href='{url}'
-                                   style='background:#4F46E5; color:#fff; padding:14px 32px;
+                                   style='background:#085041; color:#fff; padding:14px 32px;
                                           border-radius:6px; font-size:16px; text-decoration:none;'>
                                     Verificar minha conta
                                 </a>
@@ -117,8 +117,8 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
         <body style='font-family: Arial, sans-serif; background-color:#f4f4f4; padding: 40px;'>
             <table width='600' style='background:#fff; border-radius:8px; padding:32px; margin:auto;'>
                 <tr>
-                    <td style='background:#4F46E5; padding:24px; text-align:center;'>
-                        <h1 style='color:#fff; margin:0;'>Expense Tracker</h1>
+                    <td style='background:#085041; padding:24px; text-align:center;'>
+                        <h1 style='color:#fff; margin:0;'>Grana em Dia</h1>
                     </td>
                 </tr>
                 <tr>
@@ -129,13 +129,13 @@ public class EmailService(IHttpClientFactory httpClientFactory, IConfiguration c
                         </p>
 
                         <p style='color:#111827; font-size:14px; margin:24px 0 8px 0;'>Seu código de verificação:</p>
-                        <div style='font-size:28px; font-weight:bold; letter-spacing:4px; color:#4F46E5; margin-bottom:24px;'>
+                        <div style='font-size:28px; font-weight:bold; letter-spacing:4px; color:#085041; margin-bottom:24px;'>
                             {token}
                         </div>
 
                         <div style='text-align:center; margin:32px 0;'>
                             <a href='{url}'
-                               style='background:#4F46E5; color:#fff; padding:14px 32px;
+                               style='background:#085041; color:#fff; padding:14px 32px;
                                       border-radius:6px; font-size:16px; text-decoration:none;'>
                                 Redefinir minha senha
                             </a>
